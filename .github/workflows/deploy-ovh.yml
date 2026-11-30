@@ -1,0 +1,62 @@
+# SFX1 — mise en ligne automatique chez OVHcloud (hébergement web Pro)
+# À chaque modification de la branche main (développeur ou crayons de /admin/),
+# GitHub génère le site avec build.py puis l'envoie par SFTP dans le dossier « www » d'OVH.
+#
+# Réglages (GitHub → dépôt → Settings → Secrets and variables → Actions → New repository secret) :
+#   OVH_SFTP_HOST      ex. ssh.cluster0XX.hosting.ovh.net  (espace client OVH → Hébergement → FTP - SSH)
+#   OVH_SFTP_USER      login FTP/SSH principal
+#   OVH_SFTP_PASSWORD  mot de passe de ce login
+# Tant que ces secrets ne sont pas renseignés, la mise en ligne est simplement ignorée.
+name: Mise en ligne OVH
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-ovh
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OVH_SFTP_HOST: ${{ secrets.OVH_SFTP_HOST }}
+      OVH_SFTP_USER: ${{ secrets.OVH_SFTP_USER }}
+      OVH_SFTP_PASSWORD: ${{ secrets.OVH_SFTP_PASSWORD }}
+      OVH_DOSSIER: www
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Générer le site
+        env:
+          SFX1_HEBERGEUR: ovh
+        run: |
+          pip install -r requirements.txt
+          python build.py public
+          test -f public/index.html
+
+      - name: Envoyer chez OVH (SFTP)
+        if: env.OVH_SFTP_HOST != ''
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          lftp -c "
+            set sftp:auto-confirm yes;
+            set net:max-retries 3; set net:timeout 30;
+            open -u \"$OVH_SFTP_USER\",\"$OVH_SFTP_PASSWORD\" sftp://$OVH_SFTP_HOST;
+            mirror --reverse --delete --only-newer --parallel=4 --verbose=1 \
+              --exclude-glob .well-known/ \
+              public/ $OVH_DOSSIER/
+          "
+
+      - name: Secrets OVH absents
+        if: env.OVH_SFTP_HOST == ''
+        run: |
+          echo "::notice::Secrets OVH non renseignés, site généré mais pas envoyé chez OVH."

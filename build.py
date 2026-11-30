@@ -38,6 +38,11 @@ for _path, _fields in SCHEMA.items():
 SHOW_VID = bool(C.get("options_site", {}).get("afficher_videos"))
 SITE_URL = C.get("options_site", {}).get("adresse_site", SITE_URL).rstrip("/")
 PUBLIE = bool(C.get("options_site", {}).get("publication"))
+# Hébergeur cible : "ovh" quand la construction est lancée par GitHub Actions pour OVHcloud
+# (variable d'environnement SFX1_HEBERGEUR), sinon Netlify. Pilote le formulaire et les mentions légales.
+HEBERGEUR = os.environ.get("SFX1_HEBERGEUR", "netlify").strip().lower()
+if HEBERGEUR == "ovh":
+    C["formulaire"]["mode"] = "ovh"
 PORTAIL = C.get("options_site", {}).get("portail_url", "espace.html")
 from urllib.parse import urlparse as _up
 _ag = C.get("agenda_app", {}).get("url", "")
@@ -739,12 +744,17 @@ def p_espace():
         section("Portail des enseignants", f'<div class="portal-card"><span class="portal-ico" aria-hidden="true">🔐</span><div><h2>Portail des enseignants</h2><p class="lead">Ressources, documents internes et communications de l’établissement. L’accès est réservé aux enseignants : la connexion se fait automatiquement avec le compte Google @sfx1.org.</p></div><a class="btn" href="{PORTAIL}" target="_blank" rel="noopener noreferrer">Ouvrir le portail <span aria-hidden="true">↗</span></a></div>') + \
         section("Élèves et enseignants", f'<div class="split"><div><h2>Les services Google du Collège.</h2><p class="lead">Classroom, messagerie et Drive, avec le compte @sfx1.org remis par l’école.</p></div><div class="stack">{tools}</div></div>', "soft")
 
+HEBERGEUR_NOM = "OVH SAS" if HEBERGEUR == "ovh" else "Netlify"
+HEBERGEMENT_HTML = ('OVH SAS, 2 rue Kellermann, 59100 Roubaix, France — <a href="https://www.ovhcloud.com/fr/" target="_blank" rel="noopener noreferrer">www.ovhcloud.com</a>'
+                    if HEBERGEUR == "ovh" else
+                    'Netlify, Inc., San Francisco (États-Unis) — <a href="https://www.netlify.com" target="_blank" rel="noopener noreferrer">www.netlify.com</a>')
+
 @page("mentions-legales.html", "Mentions légales · Collège SFX1 Verviers", "Mentions légales du site du Collège Saint-François-Xavier I.")
 def p_ml():
     return page_hero("Informations légales", "Mentions légales.", "Informations relatives à l’éditeur et à l’hébergement du site.", [("Mentions légales", None)]) + \
         section("Éditeur", f'''<div class="prose">
 <h2>Éditeur du site</h2><p>Centre Scolaire Saint-François-Xavier I<br>Rue de Rome 18, 4800 Verviers, Belgique<br>Téléphone : 087 39 39 39 · Email : info@sfx1.org<br>Pouvoir organisateur : Centre Scolaire Saint-François-Xavier ASBL, numéro d’entreprise 0411.614.748<br>Responsable de la publication : Anthony Cipolla, directeur</p>
-<h2>Hébergement</h2><p>Netlify, Inc., San Francisco (États-Unis) — <a href="https://www.netlify.com" target="_blank" rel="noopener noreferrer">www.netlify.com</a></p>
+<h2>Hébergement</h2><p>{HEBERGEMENT_HTML}</p>
 <h2>Conditions générales d’utilisation</h2><p>{ext("Conditions générales d’utilisation du site web (PDF)", "https://drive.google.com/file/d/1puGryP46W3saOhaFFTnrgbVZE2Ae8xKv/view?usp=sharing")}</p>
 <h2>Propriété intellectuelle</h2><p>Le logo, les textes et les photographies sont la propriété du Collège ou utilisés avec autorisation. Toute reproduction nécessite un accord préalable.</p>
 <h2>Droit à l’image</h2><p>Les photographies d’élèves ne sont publiées qu’avec les autorisations requises. Pour toute demande de retrait : info@sfx1.org.</p></div>''')
@@ -755,7 +765,7 @@ def p_conf():
         section("Vos données", f'''<div class="prose"><p>Responsable du traitement : Centre Scolaire Saint-François-Xavier ASBL, rue de Rome 18, 4800 Verviers — info@sfx1.org. {ext("Déclaration de confidentialité intégrale (PDF)", "https://drive.google.com/file/d/1jw-B91oml6LNjYW9U3DVEg97c--e7hAO/view?usp=sharing")}</p>
 <h2>Cookies et traceurs</h2><p>Ce site n’utilise aucun cookie de mesure d’audience ni de publicité. Les polices sont hébergées sur le site lui-même.</p>
 <h2>Contenus externes chargés à la demande</h2><p>Les vidéos YouTube (via youtube-nocookie.com) et la carte OpenStreetMap ne sont chargées qu’après un clic du visiteur. Ces services peuvent alors traiter des données techniques (adresse IP, navigateur) selon leurs propres politiques.</p>
-<h2>Formulaire de contact</h2><p>Les informations saisies (nom, adresse email, sujet, message) servent uniquement à répondre à votre demande. Elles sont transmises par email au secrétariat du Collège (info@sfx1.org) et ne sont ni revendues ni utilisées à d’autres fins. Base légale : votre consentement. Le formulaire est traité par notre hébergeur, Netlify ; les messages sont conservés le temps nécessaire au traitement de votre demande.</p>
+<h2>Formulaire de contact</h2><p>Les informations saisies (nom, adresse email, sujet, message) servent uniquement à répondre à votre demande. Elles sont transmises par email au secrétariat du Collège (info@sfx1.org) et ne sont ni revendues ni utilisées à d’autres fins. Base légale : votre consentement. Le formulaire est traité par notre hébergeur, {HEBERGEUR_NOM} ; les messages sont conservés le temps nécessaire au traitement de votre demande.</p>
 <h2>Vos droits</h2><p>Vous pouvez demander l’accès, la rectification ou l’effacement de vos données en écrivant à info@sfx1.org. Vous pouvez aussi introduire une plainte auprès de l’Autorité de protection des données (Belgique).</p></div>''')
 
 @page("merci.html", "Message envoyé · Collège SFX1 Verviers", "Votre message a bien été envoyé au Collège Saint-François-Xavier I.")

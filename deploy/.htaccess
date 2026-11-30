@@ -1,21 +1,37 @@
-# SFX1 — configuration Apache pour OVHcloud (hébergement web mutualisé)
+# SFX1 — configuration Apache pour OVHcloud (hébergement web Pro)
+# Ce fichier remplace netlify.toml une fois le site hébergé chez OVH.
 Options -Indexes
 DirectoryIndex index.html
 ErrorDocument 404 /404.html
+AddDefaultCharset UTF-8
 
-# Forcer HTTPS (activer une fois le certificat SSL en place)
-# RewriteEngine On
-# RewriteCond %{HTTPS} !=on
-# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # --- À ACTIVER LE JOUR DE LA BASCULE, une fois le certificat SSL OVH en place ---
+  # 1) www.sfx1.org -> sfx1.org
+  # RewriteCond %{HTTP_HOST} ^www\.sfx1\.org$ [NC]
+  # RewriteRule ^ https://sfx1.org%{REQUEST_URI} [L,R=301]
+  # 2) Forcer HTTPS
+  # RewriteCond %{HTTPS} !=on
+  # RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Formulaire d'inscription aux portes ouvertes (équivalent des redirections de netlify.toml)
+  RewriteRule ^portes-ouvertes/inscriptions/?$ /formulaires/inscriptions-portes-ouvertes.html [L]
+</IfModule>
 
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
-  Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'inline-speculation-rules'; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org https://drive.google.com; connect-src 'self'; base-uri 'self'; form-action 'self'"
-  # Retirer la ligne suivante lors de la mise en ligne définitive
-  # Site publié : indexation autorisée (l’espace /admin garde sa propre interdiction)
+  # Pas de Content-Security-Policy ici : chaque page générée par build.py porte déjà la sienne
+  # (balise meta, adaptée à l'agenda et au statut des portes ouvertes). Une seconde politique
+  # ici s'ajouterait à la première et bloquerait l'administration et le formulaire d'inscription.
+  <If "%{REQUEST_URI} =~ m#^/admin/#">
+    Header always set X-Robots-Tag "noindex, nofollow"
+  </If>
 </IfModule>
 
 <IfModule mod_expires.c>
@@ -24,6 +40,7 @@ ErrorDocument 404 /404.html
   ExpiresByType image/jpeg "access plus 1 month"
   ExpiresByType image/png "access plus 1 month"
   ExpiresByType font/woff "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
   ExpiresByType text/css "access plus 1 week"
   ExpiresByType application/javascript "access plus 1 week"
 </IfModule>
@@ -31,3 +48,8 @@ ErrorDocument 404 /404.html
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml application/xml
 </IfModule>
+
+# Fichiers techniques à ne jamais servir
+<FilesMatch "^(netlify\.toml|\.git.*)$">
+  Require all denied
+</FilesMatch>
