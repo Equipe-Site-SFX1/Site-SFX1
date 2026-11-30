@@ -29,8 +29,8 @@ les visiteurs voient Netlify.
 - [x] Tester http://ftwcuim.cluster130.hosting.ovh.net/ (fonctionne)
 - [x] Multisite : `salleducentre.sfx1.org` → `./salleducentre` ; TXT `ovhcontrol.salleducentre` ajouté chez GoDaddy
 - [ ] Formulaire : mot de passe d'application Google + fichier `~/config-sfx1/smtp.php`
-- [ ] Connexion à /admin/ sans Netlify (bouton GitHub via Cloudflare ou jeton GitHub)
-- [ ] Bascule DNS (ci-dessous)
+- [ ] Connexion à /admin/ sans Netlify : bouton GitHub via Cloudflare (4 éditeurs : equipe.site, Anthony, Cédric, Bruno)
+- [x] Bascule DNS faite le 30/11/2026 ; certificats Let's Encrypt actifs ; redirections https et www → sfx1.org activées
 - [ ] Suppression de Netlify (ci-dessous)
 
 ## Formulaire de contact (Google Workspace)
