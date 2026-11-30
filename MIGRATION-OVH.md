@@ -1,0 +1,84 @@
+# Migration Netlify → OVHcloud
+
+Objectif : héberger sfx1.org et salleducentre.sfx1.org chez OVHcloud, puis supprimer Netlify.
+
+## Repères
+
+| Élément | Valeur |
+|---|---|
+| Hébergement OVH | Pro — `ftwcuim.cluster130.hosting.ovh.net` (compte equipe.site@sfx1.org) |
+| IPv4 / IPv6 | `145.239.37.162` / `2001:41d0:301::30` |
+| SFTP | `ftp.cluster130.hosting.ovh.net`, port 22, login `ftwcuim` |
+| Dossiers | `www/` → sfx1.org et www.sfx1.org · `salleducentre/` → salleducentre.sfx1.org |
+| Identifiants SMTP | `~/config-sfx1/smtp.php` (hors de `www`, jamais dans le dépôt) |
+| Dépôt GitHub | `Equipe-Site-SFX1/Site-SFX1`, branche `main` |
+| Mise en ligne | `.github/workflows/deploy-ovh.yml` à chaque push sur `main` (secrets `OVH_SFTP_HOST`, `OVH_SFTP_USER`, `OVH_SFTP_PASSWORD`) |
+
+Tant que GoDaddy pointe vers Netlify, chaque modification met à jour les deux hébergements ;
+les visiteurs voient Netlify.
+
+## Avancement
+
+- [x] Organisation GitHub `Equipe-Site-SFX1`, dépôt transféré, `admin/config.yml` mis à jour
+- [x] Hébergement OVH Pro commandé
+- [x] Multisite : sfx1.org et www.sfx1.org → `./www` ; TXT `ovhcontrol` ajouté chez GoDaddy
+- [x] Secrets SFTP dans GitHub ; premier envoi réussi (30/11/2026)
+- [x] Version OVH : formulaire via `contact.php`, mentions légales « OVH SAS », `.htaccess` (adresses sans .html,
+      /portes-ouvertes/inscriptions, en-têtes de sécurité)
+- [x] Salle du Centre ajoutée au dépôt (`salleducentre/`) et envoyée automatiquement chez OVH
+- [ ] Tester http://ftwcuim.cluster130.hosting.ovh.net/
+- [ ] Multisite : ajouter `salleducentre.sfx1.org` → dossier `./salleducentre` (sans « www »)
+- [ ] Formulaire : mot de passe d'application Google + fichier `~/config-sfx1/smtp.php`
+- [ ] Connexion à /admin/ sans Netlify (bouton GitHub via Cloudflare ou jeton GitHub)
+- [ ] Bascule DNS (ci-dessous)
+- [ ] Suppression de Netlify (ci-dessous)
+
+## Formulaire de contact (Google Workspace)
+
+Le SPF de sfx1.org (`v=spf1 include:_spf.google.com -all`) n'autorise que Google : OVH ne peut pas
+envoyer lui-même de mails « @sfx1.org ». `contact.php` envoie donc via `smtp.gmail.com` (port 465).
+
+1. Compte Google equipe.site@sfx1.org : activer la validation en deux étapes
+   (myaccount.google.com → Sécurité). Si l'option n'apparaît pas, l'administrateur Google Workspace
+   doit l'autoriser (admin.google.com → Sécurité → Validation en deux étapes).
+2. myaccount.google.com/apppasswords → nom « Site SFX1 » → copier le code de 16 lettres.
+3. OVH → Hébergement → FTP-SSH → « Explorer mon client FTP » (ou FileZilla en SFTP) :
+   à la racine (à côté de `www`, PAS dedans), créer le dossier `config-sfx1`, puis le fichier `smtp.php` :
+
+   ```php
+   <?php return [
+     'utilisateur'  => 'equipe.site@sfx1.org',
+     'mot_de_passe' => 'abcdabcdabcdabcd',
+   ];
+   ```
+4. Tester l'envoi depuis http://ftwcuim.cluster130.hosting.ovh.net/contact.html → le message arrive
+   dans info@sfx1.org, expéditeur « Site SFX1 », « Répondre » vise le visiteur.
+
+## Jour de la bascule (GoDaddy)
+
+**La veille** : capture de toute la zone DNS ; TTL à 600 s pour `A @`, `CNAME www`, `CNAME salleducentre`.
+
+**Le jour J** (moment calme, pas autour des portes ouvertes du 30/01/2027) :
+
+| Enregistrement | Avant (Netlify) | Après (OVH) |
+|---|---|---|
+| `A @` | 75.2.60.5 | 145.239.37.162 |
+| `AAAA @` (nouveau) | — | 2001:41d0:301::30 |
+| `CNAME www` | monumental-meringue-9d1d8d.netlify.app | sfx1.org |
+| `CNAME salleducentre` | dreamy-smakager-6c27f5.netlify.app | sfx1.org |
+
+⛔ Ne jamais toucher : MX, TXT (`google-site-verification`, `v=spf1…`, `ovhcontrol`), NS, SOA, `_domainconnect`.
+
+Ensuite chez OVH → Mes sites (Multisite) : activer SSL sur les trois entrées → onglet SSL →
+« Régénérer le certificat ». Une fois le cadenas présent : décommenter les blocs « À ACTIVER LE JOUR
+DE LA BASCULE » de `deploy/.htaccess` et `salleducentre/.htaccess`.
+
+**Retour arrière** : remettre les valeurs « Avant » ; Netlify reprend en quelques minutes.
+
+## Suppression de Netlify (quelques jours après)
+
+1. Netlify → site-sfx1 → Forms → télécharger l'historique (CSV).
+2. Supprimer les deux projets, puis le compte Netlify.
+3. GitHub → Settings → Applications : retirer Netlify (et l'application OAuth Netlify de l'organisation).
+4. Dans le dépôt : supprimer `netlify.toml`, `deploy/netlify.toml`, le mode « netlify » du formulaire,
+   mettre à jour GUIDE-ADMINISTRATION.md.

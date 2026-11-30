@@ -1,6 +1,7 @@
 # SFX1 — mise en ligne automatique chez OVHcloud (hébergement web Pro)
 # À chaque modification de la branche main (développeur ou crayons de /admin/),
-# GitHub génère le site avec build.py puis l'envoie par SFTP dans le dossier « www » d'OVH.
+# GitHub génère le site avec build.py puis l'envoie par SFTP dans le dossier « www » d'OVH,
+# et envoie le site de la Salle du Centre (dossier salleducentre/ du dépôt) dans « salleducentre ».
 #
 # Réglages (GitHub → dépôt → Settings → Secrets and variables → Actions → New repository secret) :
 #   OVH_SFTP_HOST      ex. ssh.cluster0XX.hosting.ovh.net  (espace client OVH → Hébergement → FTP - SSH)
@@ -28,9 +29,9 @@ jobs:
       OVH_SFTP_PASSWORD: ${{ secrets.OVH_SFTP_PASSWORD }}
       OVH_DOSSIER: www
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -53,7 +54,10 @@ jobs:
             open -u \"$OVH_SFTP_USER\",\"$OVH_SFTP_PASSWORD\" sftp://$OVH_SFTP_HOST;
             mirror --reverse --delete --only-newer --parallel=4 --verbose=1 \
               --exclude-glob .well-known/ \
-              public/ $OVH_DOSSIER/
+              public/ $OVH_DOSSIER/;
+            mirror --reverse --delete --only-newer --parallel=4 --verbose=1 \
+              --exclude-glob .well-known/ --exclude-glob LISEZ-MOI.md \
+              salleducentre/ salleducentre/
           "
 
       - name: Secrets OVH absents

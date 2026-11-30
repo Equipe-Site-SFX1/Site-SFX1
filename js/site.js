@@ -217,6 +217,15 @@
     });
   });
 
+  /* Hébergement OVH : contact.php renvoie vers contact.html?erreur=1 si l'envoi a échoué. */
+  if (/[?&]erreur=1\b/.test(location.search)) {
+    $$('[data-contact-form]').forEach(function (f) {
+      var r = $('.form-result', f); if (!r) return;
+      r.hidden = false; r.setAttribute('role', 'alert');
+      r.textContent = 'Votre message n’a pas pu être envoyé. Merci de réessayer plus tard ou d’écrire directement à ' + f.dataset.to + '.';
+    });
+  }
+
   /* Mode administrateur : crayons de modification.
      Simple raccourci d'affichage : toute modification exige une connexion autorisée dans /admin. */
   var isAdmin = false; try { isAdmin = localStorage.getItem('sfx1-admin') === '1'; } catch (e) {}
