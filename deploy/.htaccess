@@ -1,6 +1,6 @@
 # SFX1 — configuration Apache pour OVHcloud (hébergement web Pro)
 # Ce fichier remplace netlify.toml une fois le site hébergé chez OVH.
-Options -Indexes
+Options -Indexes -MultiViews
 DirectoryIndex index.html
 ErrorDocument 404 /404.html
 AddDefaultCharset UTF-8

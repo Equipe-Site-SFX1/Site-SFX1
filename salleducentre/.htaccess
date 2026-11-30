@@ -1,5 +1,5 @@
 # Salle du Centre — salleducentre.sfx1.org (hébergement OVHcloud, dossier « salleducentre »)
-Options -Indexes
+Options -Indexes -MultiViews
 DirectoryIndex index.html
 AddDefaultCharset UTF-8
 
