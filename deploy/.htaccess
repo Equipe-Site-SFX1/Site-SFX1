@@ -19,6 +19,13 @@ AddDefaultCharset UTF-8
 
   # Formulaire d'inscription aux portes ouvertes (équivalent des redirections de netlify.toml)
   RewriteRule ^portes-ouvertes/inscriptions/?$ /formulaires/inscriptions-portes-ouvertes.html [L]
+
+  # Adresses sans « .html » (équivalent de l'option « Pretty addresses » de Netlify) :
+  # /contact et /contact/ servent contact.html, pour que les liens déjà partagés restent valides.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+  RewriteRule ^(.+?)/?$ /$1.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
