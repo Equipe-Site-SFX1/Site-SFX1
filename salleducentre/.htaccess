@@ -5,10 +5,11 @@ AddDefaultCharset UTF-8
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  # --- À ACTIVER LE JOUR DE LA BASCULE, une fois le certificat SSL OVH en place ---
-  # RewriteCond %{HTTPS} !=on
-  # RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # --- Actif depuis la bascule vers OVH (certificat SSL en place) ---
+  # (seulement pour les domaines sfx1.org : l'adresse technique OVH reste accessible en http)
+  RewriteCond %{HTTP_HOST} sfx1\.org$ [NC]
+  RewriteCond %{SERVER_PORT} 80
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
   # Page unique : toute adresse inconnue revient à l'accueil
   RewriteCond %{REQUEST_FILENAME} !-f
