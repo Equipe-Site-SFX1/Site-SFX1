@@ -51,6 +51,7 @@ jobs:
           lftp -c "
             set sftp:auto-confirm yes;
             set net:max-retries 3; set net:timeout 30;
+            set xfer:use-temp-file yes; set xfer:temp-file-name .envoi-*;
             open -u \"$OVH_SFTP_USER\",\"$OVH_SFTP_PASSWORD\" sftp://$OVH_SFTP_HOST;
             mirror --reverse --delete --only-newer --parallel=4 --verbose=1 \
               --exclude-glob .well-known/ \
