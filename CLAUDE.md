@@ -65,7 +65,7 @@ Le dossier `public/` est ignoré par git : GitHub Actions le génère lui-même.
 - **Pédagogie** : 4C, cycle ignatien, six thèmes d'année (Cura personalis, Discernement, Foi et justice, A priori favorable, Exercices, Excellence).
 - **Grands projets** (page Vie à SFX1) : Vélo3 (toutes les 3e, 3 jours, environ 180 km, départ variable) et Gospel (plus de 40 ans, avant Pâques, une cause solidaire différente chaque année).
 - **Salle du Centre** : https://salleducentre.sfx1.org (bouton à côté de « Mon espace », bandeau au-dessus des portes ouvertes sur l'accueil, lien dans le menu « Vie à SFX1 »). Sources dans `salleducentre/`.
-- Formulaire de contact : `contact.php` → info@sfx1.org via le SMTP Google Workspace de equipe.site@sfx1.org (le SPF `-all` n'autorise que Google à envoyer pour sfx1.org). Instagram : https://www.instagram.com/collegesfx1/.
+- Formulaire de contact : `contact.php` → info@sfx1.org via le SMTP Google Workspace de equipe.site@sfx1.org (le SPF `~all` ne reconnaît que Google : un envoi direct depuis OVH finirait en spam). Instagram : https://www.instagram.com/collegesfx1/.
 - Portes ouvertes : samedi 30 janvier 2027 (créneaux 9h, 11h, 14h, 16h).
 
 ## En attente

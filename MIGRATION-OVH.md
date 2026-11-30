@@ -35,7 +35,7 @@ les visiteurs voient Netlify.
 
 ## Formulaire de contact (Google Workspace)
 
-Le SPF de sfx1.org (`v=spf1 include:_spf.google.com -all`) n'autorise que Google : OVH ne peut pas
+Le SPF de sfx1.org (`v=spf1 include:_spf.google.com ~all`) ne reconnaît que Google : OVH ne peut pas
 envoyer lui-même de mails « @sfx1.org ». `contact.php` envoie donc via `smtp.gmail.com` (port 465).
 
 1. Compte Google equipe.site@sfx1.org : activer la validation en deux étapes
