@@ -26,8 +26,8 @@ les visiteurs voient Netlify.
 - [x] Version OVH : formulaire via `contact.php`, mentions légales « OVH SAS », `.htaccess` (adresses sans .html,
       /portes-ouvertes/inscriptions, en-têtes de sécurité)
 - [x] Salle du Centre ajoutée au dépôt (`salleducentre/`) et envoyée automatiquement chez OVH
-- [ ] Tester http://ftwcuim.cluster130.hosting.ovh.net/
-- [ ] Multisite : ajouter `salleducentre.sfx1.org` → dossier `./salleducentre` (sans « www »)
+- [x] Tester http://ftwcuim.cluster130.hosting.ovh.net/ (fonctionne)
+- [x] Multisite : `salleducentre.sfx1.org` → `./salleducentre` ; TXT `ovhcontrol.salleducentre` ajouté chez GoDaddy
 - [ ] Formulaire : mot de passe d'application Google + fichier `~/config-sfx1/smtp.php`
 - [ ] Connexion à /admin/ sans Netlify (bouton GitHub via Cloudflare ou jeton GitHub)
 - [ ] Bascule DNS (ci-dessous)
@@ -65,15 +65,17 @@ envoyer lui-même de mails « @sfx1.org ». `contact.php` envoie donc via `smtp.
 | `A @` | 75.2.60.5 | 145.239.37.162 |
 | `AAAA @` (nouveau) | — | 2001:41d0:301::30 |
 | `CNAME www` | monumental-meringue-9d1d8d.netlify.app | sfx1.org |
-| `CNAME salleducentre` | dreamy-smakager-6c27f5.netlify.app | sfx1.org |
+| `CNAME salleducentre` | dreamy-smakager-6c27f5.netlify.app | **à supprimer**, remplacé par les deux lignes suivantes |
+| `A salleducentre` (nouveau) | — | 145.239.37.162 |
+| `AAAA salleducentre` (nouveau) | — | 2001:41d0:301::30 |
 
-⛔ Ne jamais toucher : MX, TXT (`google-site-verification`, `v=spf1…`, `ovhcontrol`), NS, SOA, `_domainconnect`.
+⛔ Ne jamais toucher : MX, TXT (`google-site-verification`, `v=spf1…`, `ovhcontrol`, `ovhcontrol.salleducentre`), NS, SOA, `_domainconnect`.
 
 Ensuite chez OVH → Mes sites (Multisite) : activer SSL sur les trois entrées → onglet SSL →
 « Régénérer le certificat ». Une fois le cadenas présent : décommenter les blocs « À ACTIVER LE JOUR
 DE LA BASCULE » de `deploy/.htaccess` et `salleducentre/.htaccess`.
 
-**Retour arrière** : remettre les valeurs « Avant » ; Netlify reprend en quelques minutes.
+**Retour arrière** : remettre les valeurs « Avant » (et supprimer `A`/`AAAA salleducentre`) ; Netlify reprend en quelques minutes.
 
 ## Suppression de Netlify (quelques jours après)
 
