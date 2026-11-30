@@ -48,6 +48,7 @@ for _d in C["documents"]:
         _d["u"] = _d["fichier"].lstrip("/"); _d["type"] = "pdf" if _d["u"].lower().endswith(".pdf") else _d.get("type", "pdf")
 FOND = C["fondamental_url"]
 PO = C["portes_ouvertes"]
+STATUS_ORIGIN = " https://script.google.com https://script.googleusercontent.com" if PO.get("statut_url") else ""
 TIMED = f'data-show-from="{PO["affichage_debut"]}" data-show-until="{PO["affichage_fin"]}"'
 esc = html.escape
 
@@ -323,7 +324,7 @@ def layout(fname, title, desc, body, current=None):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'inline-speculation-rules'; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org https://drive.google.com{AGENDA_ORIGIN}; connect-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'inline-speculation-rules'; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org https://drive.google.com{AGENDA_ORIGIN}; connect-src 'self'{STATUS_ORIGIN}; base-uri 'self'; form-action 'self'">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 {"" if PUBLIE else '<meta name="robots" content="noindex, nofollow">'}
@@ -404,11 +405,19 @@ def journey():
 def creneaux_html():
     return '<div class="po-slots">' + "".join(f'<span class="po-slot"><b>{c}</b><small>Créneau {i+1}</small></span>' for i, c in enumerate(PO["creneaux"])) + "</div>"
 
-def reserve_btn(cls="light"):
-    """Bouton « Je réserve mon créneau de visite » : actif quand la réservation est ouverte et le lien fourni (administration)."""
+def reserve_static(cls="light"):
+    """Bouton « Je réserve mon créneau de visite » sans JavaScript : actif si la réservation est ouverte dans l'administration."""
     if PO.get("reservation_ouverte") and PO.get("inscription_url"):
-        return btn("Je réserve mon créneau de visite", PO["inscription_url"], cls, True)
+        return btn("Je réserve mon créneau de visite", PO["inscription_url"], cls, PO["inscription_url"].startswith("http"))
     return '<span class="btn reserve-soon" aria-disabled="true">Je réserve mon créneau de visite <small>· ouverture prochaine</small></span>'
+
+def reserve_btn(cls="light"):
+    """Bouton de réservation. Si « statut_url » est renseigné, js/site.js lit l'état des inscriptions dans la
+    Google Sheet (Apps Script) et active le bouton (« Inscrivez-vous maintenant ») dès qu'elles sont ouvertes."""
+    if PO.get("statut_url") and PO.get("inscription_url"):
+        return (f'<span class="po-live" data-po-status="{esc(PO["statut_url"])}" data-href="{esc(PO["inscription_url"])}" data-cls="{cls}">'
+                f'{reserve_static(cls)}</span>')
+    return reserve_static(cls)
 
 def po_cta():
     if PO.get("inscription_url") and PO.get("reservation_ouverte"):
@@ -663,8 +672,8 @@ def p_primaire():
 
 @page("portes-ouvertes.html", "Portes ouvertes 2027 · Collège SFX1 Verviers", "Portes ouvertes du Collège Saint-François-Xavier I : samedi 30 janvier 2027, quatre créneaux de visite (9h, 11h, 14h, 16h). Inscription obligatoire.")
 def p_po():
-    reg = (btn("Je réserve mon créneau de visite", PO["inscription_url"], "", True) if (PO.get("inscription_url") and PO.get("reservation_ouverte"))
-           else reserve_btn("") + f'<p class="notice" style="margin-top:14px"><b>Inscription obligatoire.</b> La réservation des créneaux en ligne ouvrira très bientôt sur cette page. En attendant, contactez-nous : <a href="mailto:info@sfx1.org?subject=Portes%20ouvertes%2030%20janvier%202027">info@sfx1.org</a> · <a href="tel:+3287393939">087 39 39 39</a>.</p>')
+    reg = (reserve_btn("") if (PO.get("inscription_url") and PO.get("reservation_ouverte") and not PO.get("statut_url"))
+           else reserve_btn("") + f'<p class="notice po-soon-note" style="margin-top:14px"><b>Inscription obligatoire.</b> La réservation des créneaux en ligne ouvrira très bientôt sur cette page. En attendant, contactez-nous : <a href="mailto:info@sfx1.org?subject=Portes%20ouvertes%2030%20janvier%202027">info@sfx1.org</a> · <a href="tel:+3287393939">087 39 39 39</a>.</p>')
     why = ["Un enseignement de qualité, une perspective d’excellence", "Un encadrement individualisé, un réel soutien", "Une école ouverte aux autres, humaine et solidaire", "Une école à la découverte du monde", "Une école jésuite alliant tradition et innovation"]
     proj = ["Plateforme numérique Cabanga", "EcoTeam", "Chaque année, un thème de la pédagogie ignacienne : cura personalis, discernement, foi et justice, a priori favorable, exercices, excellence", "Le gospel", "Projet numérique : un Chromebook pour tous les élèves de S1 et de 4e, avec casier sécurisé — un outil, pas une finalité, pour une utilisation cadrée et raisonnable"]
     return f'''<section class="po-hero"><div class="wrap po-hero-in"><div><nav class="crumbs" aria-label="Fil d’Ariane"><a href="index.html">Accueil</a><span aria-hidden="true">/</span>Portes ouvertes</nav>

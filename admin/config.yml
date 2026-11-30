@@ -47,7 +47,8 @@ collections:
               - {name: creneaux, label: "Créneaux", widget: list, field: {name: creneau, label: Créneau, widget: string}}
               - {name: affichage_debut, label: "Afficher l’onglet à partir du", widget: string, hint: "AAAA-MM-JJ"}
               - {name: affichage_fin, label: "Masquer l’onglet après le", widget: string, hint: "AAAA-MM-JJ"}
-              - {name: reservation_ouverte, label: "Réservation ouverte (active le bouton « Je réserve mon créneau de visite »)", widget: boolean, required: false}
+              - {name: reservation_ouverte, label: "Réservation ouverte (active le bouton « Je réserve mon créneau de visite »)", widget: boolean, required: false, hint: "Sans effet si « Adresse de l’état des inscriptions » est remplie : le bouton suit alors le menu Ouvrir / Fermer les inscriptions de la Google Sheet."}
+              - {name: statut_url, label: "Adresse de l’état des inscriptions (Apps Script)", widget: string, required: false, hint: "Adresse …/exec de l’application Apps Script. Le bouton s’active tout seul quand les inscriptions sont ouvertes dans la Google Sheet."}
               - {name: inscription_url, label: "Lien de réservation des créneaux", widget: string, required: false, hint: "Adresse de l’application de réservation. Laisser vide tant qu’elle n’est pas prête."}
               - {name: inscription_note, label: "Remarque", widget: text, required: false}
 

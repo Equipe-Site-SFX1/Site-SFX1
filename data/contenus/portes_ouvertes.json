@@ -11,6 +11,7 @@
   "affichage_debut": "2026-11-24",
   "affichage_fin": "2027-01-31",
   "inscription_url": "/portes-ouvertes/inscriptions",
+  "statut_url": "https://script.google.com/macros/s/AKfycbyzKNvmrDnSYHWgWTTAmqZakeyWECC3LKzcakalUba2vhRsDK_fovT_x7ycmrAGSr3k/exec",
   "inscription_note": "Inscription obligatoire",
   "reservation_ouverte": false
  }

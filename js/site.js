@@ -252,4 +252,39 @@
 
   /* Lien d'évitement : place le focus sur le contenu */
   var skip = $('.skip-link'); skip && skip.addEventListener('click', function () { var m = $('#main'); m && setTimeout(function () { m.focus(); }, 0); });
+
+  /* Bouton de réservation des portes ouvertes : suit l'état des inscriptions dans la Google Sheet
+     (menu « Ouvrir / Fermer les inscriptions »). Sans réponse du serveur, le bouton reste tel que généré. */
+  var live = $$('[data-po-status]');
+  if (live.length && window.fetch) {
+    var api = live[0].dataset.poStatus, KEY = 'sfx-po-status', MAX_AGE = 120e3;
+    var cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) {}
+    var got = cached && Date.now() - cached.t < MAX_AGE ? Promise.resolve(cached.s)
+      : fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'getStatus', args: [] }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!j || !j.ok) throw new Error('statut indisponible');
+            try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), s: j.data })); } catch (e) {}
+            return j.data;
+          });
+    got.then(function (s) {
+      live.forEach(function (box) {
+        var cls = box.dataset.cls || '', el;
+        if (s.open && (!s.full || s.waitlist)) {
+          el = document.createElement('a');
+          el.className = 'btn po-open ' + cls; el.href = box.dataset.href;
+          el.innerHTML = (s.full ? 'Complet · liste d’attente' : 'Inscrivez-vous maintenant') + ' <span aria-hidden="true">→</span>';
+        } else {
+          el = document.createElement('span');
+          el.className = 'btn reserve-soon'; el.setAttribute('aria-disabled', 'true');
+          el.innerHTML = s.open ? 'Complet <small>· plus de place disponible</small>'
+            : s.ended ? 'Inscriptions clôturées'
+            : 'Je réserve mon créneau de visite <small>· ouverture prochaine</small>';
+        }
+        box.textContent = ''; box.appendChild(el);
+      });
+      $$('.po-soon-note').forEach(function (n) { n.hidden = !!(s.open || s.ended); });
+    }).catch(function () { /* serveur injoignable : on garde le bouton généré */ });
+  }
 })();
