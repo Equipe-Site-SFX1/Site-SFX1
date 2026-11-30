@@ -2,7 +2,7 @@
 # Chaque modification enregistrée met à jour le dépôt ; le site est reconstruit automatiquement.
 backend:
   name: github
-  repo: anthonycipolla83/Site-SFX1   # dépôt GitHub du site
+  repo: Equipe-Site-SFX1/Site-SFX1   # dépôt GitHub du site
   branch: main
   # Option Netlify : remplacer par  name: git-gateway  (connexion par email via Netlify)
 

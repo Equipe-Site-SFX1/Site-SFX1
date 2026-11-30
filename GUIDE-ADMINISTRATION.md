@@ -24,7 +24,7 @@ Administrateurs prévus : anthony.cipolla@sfx1.org, cedric.schmetz@sfx1.org, que
 ## Mise en place (une seule fois, par la personne technique)
 1. Créer un dépôt GitHub privé (ex. `sfx1/site-sfx1`) et y placer le contenu du dossier SOURCES_V5.
 2. Chaque administrateur crée un compte GitHub gratuit avec son adresse @sfx1.org ; l'inviter comme collaborateur du dépôt.
-3. Dans `admin/config.yml`, le dépôt est réglé sur `anthonycipolla83/Site-SFX1` (à adapter si le dépôt change de nom ou de compte).
+3. Dans `admin/config.yml`, le dépôt est réglé sur `Equipe-Site-SFX1/Site-SFX1` (à adapter si le dépôt change de nom ou de compte).
 4. **Netlify** : « Add new site » → « Import from GitHub » → choisir le dépôt. La configuration (`netlify.toml`) est déjà prête.
    Formulaire : Netlify → Forms → Notifications → « Email notification » vers info@sfx1.org.
 5. **OVH (plus tard)** : construire le site avec GitHub Actions et l'envoyer par SFTP ; dans `data/contenus/formulaire.json`,
