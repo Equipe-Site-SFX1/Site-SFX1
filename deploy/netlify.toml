@@ -26,3 +26,14 @@
   for = "/admin/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# Formulaire d'inscription aux portes ouvertes (page autonome qui écrit dans la Google Sheet via Apps Script)
+[[redirects]]
+  from = "/portes-ouvertes/inscriptions"
+  to = "/formulaires/inscriptions-portes-ouvertes.html"
+  status = 200
+
+[[redirects]]
+  from = "/portes-ouvertes/inscriptions/"
+  to = "/formulaires/inscriptions-portes-ouvertes.html"
+  status = 200

@@ -18,3 +18,14 @@
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "SAMEORIGIN"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Formulaire d'inscription aux portes ouvertes (page autonome qui écrit dans la Google Sheet via Apps Script)
+[[redirects]]
+  from = "/portes-ouvertes/inscriptions"
+  to = "/formulaires/inscriptions-portes-ouvertes.html"
+  status = 200
+
+[[redirects]]
+  from = "/portes-ouvertes/inscriptions/"
+  to = "/formulaires/inscriptions-portes-ouvertes.html"
+  status = 200
