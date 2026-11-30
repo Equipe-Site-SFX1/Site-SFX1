@@ -315,11 +315,40 @@ def nav_html(current):
 
 DEMO_NOTICE = '<div class="demo-notice" role="note">V5 · VERSION DE TEST · Formulaire actif une fois le site en ligne · Photos à autoriser avant publication publique · Les mentions <span class="tbv" style="font-size:9px">À valider</span> signalent les contenus provisoires <button type="button" data-dismiss aria-label="Masquer cet avertissement">×</button></div>'
 
-LD_JSON = json.dumps({"@context": "https://schema.org", "@type": "School", "name": "Collège Saint-François-Xavier I (SFX1)",
-    "alternateName": ["SFX1", "SFXun", "Collège SFX1 Verviers", "Centre Scolaire Saint-François-Xavier"],
-    "url": "https://sfx1.org/", "logo": "https://sfx1.org/img/logo-sfxun.jpg", "telephone": "+32 87 39 39 39", "email": "info@sfx1.org",
-    "address": {"@type": "PostalAddress", "streetAddress": "Rue de Rome 18", "postalCode": "4800", "addressLocality": "Verviers", "addressCountry": "BE"},
-    "sameAs": ["https://www.facebook.com/collegesfx1", "https://www.instagram.com/collegesfx1/"]}, ensure_ascii=False)
+# Données structurées (schema.org) lues par Google : identité de l'école, nom du site, événement des portes ouvertes.
+ADRESSE_LD = {"@type": "PostalAddress", "streetAddress": "Rue de Rome 18", "postalCode": "4800", "addressLocality": "Verviers",
+              "addressRegion": "Liège", "addressCountry": "BE"}
+ECOLE_LD = {"@type": ["School", "HighSchool", "ElementarySchool"], "@id": SITE_URL + "/#ecole",
+    "name": "Collège Saint-François-Xavier I (SFX1)",
+    "alternateName": ["SFX1", "SFXun", "SFX Verviers", "Collège SFX1 Verviers", "Collège Saint-François-Xavier Verviers",
+                      "Saint-François-Xavier Verviers", "Centre Scolaire Saint-François-Xavier"],
+    "description": "École catholique d’inspiration jésuite à Verviers : enseignement fondamental (maternelle et primaire) et secondaire, immersion en néerlandais.",
+    "url": SITE_URL + "/", "logo": SITE_URL + "/img/logo-sfxun.jpg", "image": SITE_URL + "/img/cour-automne-1600.jpg",
+    "telephone": "+32 87 39 39 39", "email": "info@sfx1.org", "foundingDate": "1855", "address": ADRESSE_LD,
+    "areaServed": "Verviers", "knowsLanguage": ["fr", "nl"],
+    "sameAs": ["https://www.facebook.com/collegesfx1", "https://www.instagram.com/collegesfx1/"]}
+SITE_LD = {"@type": "WebSite", "@id": SITE_URL + "/#site", "url": SITE_URL + "/", "name": "Collège SFX1 Verviers",
+           "alternateName": ["SFX1", "Collège Saint-François-Xavier Verviers"], "inLanguage": "fr-BE", "publisher": {"@id": SITE_URL + "/#ecole"}}
+def po_event_ld():
+    debut = PO.get("date_iso", "")
+    if not debut:
+        return None
+    return {"@type": "EducationEvent", "name": "Portes ouvertes du Collège Saint-François-Xavier I (SFX1)",
+            "startDate": debut, "endDate": debut[:10],
+            "eventStatus": "https://schema.org/EventScheduled", "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+            "location": {"@type": "Place", "name": "Collège Saint-François-Xavier I", "address": ADRESSE_LD},
+            "organizer": {"@id": SITE_URL + "/#ecole"}, "isAccessibleForFree": True, "url": SITE_URL + "/portes-ouvertes.html",
+            "image": SITE_URL + "/img/cour-automne-1600.jpg",
+            "description": f"Visites du Collège le {PO.get('date_txt', '')} (créneaux : {', '.join(PO.get('creneaux', []))}). Inscription obligatoire."}
+def ld_json(fname):
+    graph = [ECOLE_LD, SITE_LD] if fname == "index.html" else []
+    if fname in ("index.html", "portes-ouvertes.html") and po_event_ld():
+        graph.append(po_event_ld())
+    if not graph:
+        return ""
+    data = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False).replace("</", "<\\/")
+    return f'<script type="application/ld+json">{data}</script>'
+
 
 def layout(fname, title, desc, body, current=None):
     current = current or fname
@@ -338,6 +367,7 @@ def layout(fname, title, desc, body, current=None):
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_BE">
 <meta property="og:site_name" content="SFXun — Centre Scolaire Saint-François-Xavier">
+<meta property="og:url" content="{canonical}">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:image" content="{SITE_URL}/img/cour-automne-1600.jpg">
@@ -345,7 +375,7 @@ def layout(fname, title, desc, body, current=None):
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/v5.css">
-{f'<script type="application/ld+json">{LD_JSON}</script>' if fname == "index.html" else ""}
+{ld_json(fname)}
 <script type="speculationrules">{{"prerender":[{{"where":{{"href_matches":"/*"}},"eagerness":"moderate"}}]}}</script>
 </head>
 <body>
@@ -443,8 +473,8 @@ def fond_banner(cls=""):
             f'<a class="btn fond-btn" href="fondamental.html">Découvrir l’école fondamentale <span aria-hidden="true">→</span></a></div></section>')
 
 # ------------------------------------------------------------------ pages
-@page("index.html", "Collège SFX1 Verviers — Centre Scolaire Saint-François-Xavier I (SFXun)",
-      "Collège Saint-François-Xavier I à Verviers : enseignement secondaire et fondamental, immersion en néerlandais, options et vie scolaire.")
+@page("index.html", "Collège Saint-François-Xavier Verviers (SFX1) · École maternelle, primaire et secondaire",
+      "Collège Saint-François-Xavier I (SFX1) à Verviers : école maternelle, primaire et secondaire, immersion en néerlandais, options, portes ouvertes et inscriptions.")
 def p_index():
     slides = [("cour-automne", "La cour, au cœur de la vie du Collège"), ("sfx-cercle", "Prendre le temps d’échanger"),
               ("sfx-classe", "Apprendre ensemble, chacun à son rythme"), ("sfx-gym", "Bouger, coopérer, se dépasser")]
@@ -477,7 +507,7 @@ def p_index():
 {fond_banner()}
 {section("Nous rencontrer", f'<div class="banner"><div><h2>Et si la prochaine étape<br>commençait ici ?</h2><p>Visitez le Collège, rencontrez nos équipes, posez vos questions.</p></div><div class="buttons" style="margin:0"><a class="btn light" href="portes-ouvertes.html" {TIMED}>Portes ouvertes · 30 janvier <span aria-hidden="true">↗</span></a>{btn("Nous contacter", "contact.html", "ghost")}</div></div>')}'''
 
-@page("college.html", "Le Collège · Collège SFX1 Verviers", "Histoire, valeurs ignaciennes, les 4C, projet éducatif et cadre de vie du Collège Saint-François-Xavier I.")
+@page("college.html", "Le Collège Saint-François-Xavier de Verviers · SFX1", "Histoire, valeurs ignaciennes, les 4C, projet éducatif et cadre de vie du Collège Saint-François-Xavier I.")
 def p_college():
     docs = [d for d in C["documents"] if d["g"] in ("Institutionnels", "Règlements") and d["type"] != "ancien"]
     gal = [("sfx-entree", "L’entrée du Collège, rue de Rome"), ("sfx-couloir", "Les couloirs des classes"), ("sfx-cercle", "Un espace pour échanger"), ("sfx-gym", "La salle de sport")]
@@ -502,7 +532,7 @@ def p_histoire():
         section("Ils sont passés par SFX1", f'<h2>Des anciens qui ont marqué leur époque.</h2><div class="ancs">{anc}</div><p class="media-note">D’après le livre « Un Collège, une tradition jésuite. 1855-2005 », publié pour les 150 ans du Collège. Illustrations tirées du même ouvrage.</p>', "soft") + \
         section("Et demain ?", f'<div class="banner"><div><h2>La suite s’écrit avec vous.</h2><p>Venez découvrir le Collège d’aujourd’hui.</p></div><div class="buttons" style="margin:0"><a class="btn light" href="portes-ouvertes.html" {TIMED}>Portes ouvertes <span aria-hidden="true">↗</span></a>{btn("Le Collège aujourd’hui", "college.html", "ghost")}</div></div>')
 
-@page("secondaire.html", "Enseignement secondaire · Collège SFX1 Verviers", "Le secondaire au Collège SFX1 : trois degrés, options, langues et immersion en néerlandais.")
+@page("secondaire.html", "École secondaire à Verviers · Collège Saint-François-Xavier (SFX1)", "L’enseignement secondaire au Collège Saint-François-Xavier I à Verviers : trois degrés, options, langues et immersion en néerlandais.")
 def p_secondaire():
     deg = "".join(f'<div class="degree scroll-reveal"><span>{"S1 et S2" if d["id"] == "d1" else d["annees"]}</span><h3>{d["nom"]}</h3><p>{d["intro"]}</p>{btn("Grilles et options", "grilles.html#" + ("tc" if d["id"] == "d1" else d["id"]), "outline")}</div>' for d in G["degres"])
     return page_hero("Nos enseignements", "Secondaire : six années pour explorer et se construire.", "Trois degrés, des langues, des options et une attention particulière au cheminement de chaque élève.", [("Secondaire", None)]) + \
@@ -541,7 +571,7 @@ def choice_blocks(d):
         out += f'<div class="choice-block"><h4>{esc(b["titre"])} <span class="badge">Total : {esc(b["total"])}{"h" if b["total"].isdigit() else ""}</span></h4>{lines}{notes}</div>'
     return out
 
-@page("grilles.html", "Grilles horaires et options · Collège SFX1 Verviers", "Grilles horaires interactives des trois degrés du secondaire, options, activités complémentaires et règles de choix.", "grilles.html")
+@page("grilles.html", "Grilles horaires et options du secondaire · Collège SFX1 Verviers", "Grilles horaires interactives des trois degrés du secondaire, options, activités complémentaires et règles de choix.", "grilles.html")
 def p_grilles():
     T = C["tronc_commun"]
     tabs = ['<button type="button" role="tab" class="grid-tab" id="gt-tc" aria-controls="gp-tc" aria-selected="true" data-key="tc">Tronc commun<small>S1 · S2 · S3</small></button>']
@@ -573,7 +603,7 @@ def p_grilles():
     return page_hero("Secondaire · Grilles horaires", "Construire son parcours.", "La grille du tronc commun (S1, S2, S3) et les options des 2e et 3e degrés, consultables directement à l’écran. Les PDF restent téléchargeables.", [("Secondaire", "secondaire.html"), ("Grilles & options", None)]) + \
         section("Sélectionner une grille", f'<p class="notice" style="margin-bottom:24px">{tbv()} Depuis 2026-2027, la 1re année devient la <b>S1</b> (tronc commun) ; en 2027-2028, la 2e année deviendra la <b>S2</b>. Les grilles des 2e et 3e degrés sont retranscrites des PDF transmis par le Collège : leur validité pour l’année en cours reste à confirmer.</p><div class="grid-tabs" role="tablist" aria-label="Choisir un degré" data-hash="1">{"".join(tabs)}</div>{"".join(panels)}')
 
-@page("immersion.html", "Immersion en néerlandais · Collège SFX1 Verviers", "Le dispositif EMILE d’immersion en néerlandais au Collège SFX1 : organisation du parcours, cours concernés et intérêt pédagogique.")
+@page("immersion.html", "Immersion en néerlandais à Verviers · Collège SFX1", "Immersion en néerlandais (EMILE) à Verviers au Collège Saint-François-Xavier I : parcours de la 1re à la 6e secondaire, cours concernés et intérêt pédagogique.")
 def p_immersion():
     I = C["immersion_v2"]
     st = "".join(f'<div class="yr scroll-reveal"><span class="yr-n">{esc(a)}</span>{f"<small class=yr-s>{esc(sub)}</small>" if sub else ""}<p><span class="nl">NL</span>{esc(t)}</p><b class="yr-t">{esc(tot)}<small>en immersion</small></b></div>' for a, sub, t, tot in I["annees"])
@@ -651,7 +681,7 @@ def kid_contacts():
 def kid_bridge():
     return section("Et après la 6e ?", f'<div class="kd-bridge"><div><h2>Le Collège, juste à côté.</h2><p class="lead">Après la 6e primaire, la S1 du secondaire se vit sur le même site, avec des visages connus et un passage accompagné, y compris en immersion en néerlandais.</p></div><div class="buttons" style="margin:0">{btn("Le secondaire", "secondaire.html")}<a class="btn outline" href="portes-ouvertes.html" {TIMED}>Portes ouvertes du 30 janvier <span aria-hidden="true">↗</span></a></div></div>')
 
-@page("fondamental.html", "École fondamentale · Collège SFX1 Verviers", "L’école fondamentale du Collège SFX1 à Verviers : maternelle et primaire, une école verte au cœur de la ville. Projets, horaires et contacts.")
+@page("fondamental.html", "École fondamentale à Verviers · Collège Saint-François-Xavier (SFX1)", "L’école fondamentale du Collège SFX1 à Verviers : maternelle et primaire, une école verte au cœur de la ville. Projets, horaires et contacts.")
 def p_fondamental():
     return '<div class="kid">' + kid_hero("École fondamentale · maternelle &amp; primaire", "Ici, on grandit<br><span>en s’amusant !</span>", "Une école verte au cœur de Verviers, où chaque enfant apprend, découvre et prend confiance, de la maternelle à la 6e primaire.", [("Fondamental", None)], ["🌳 Une école verte", "🧭 Pédagogie ignatienne", "🏊 À deux pas du parc Fabiola"]) + \
         section("Bienvenue !", f'<div class="kd-split"><div class="kd-photo">{kid_illus("jardin", "Illustration : deux enfants jouent dans le jardin de l’école")}</div><div><h2>Une école où l’on ose <span class="kd-hl">se dépasser</span>.</h2><p class="lead">Liée à la Compagnie de Jésus, notre école vit la pédagogie ignatienne au quotidien.</p><p>Nous proposons un enseignement varié qui combine exigence, méthode et persévérance, et qui encourage chaque élève à donner le meilleur de lui-même, à son rythme, dans un cadre verdoyant et rassurant.</p></div></div>') + \
@@ -660,14 +690,14 @@ def p_fondamental():
         section("Infos pratiques", f'<h2>On vous répond.</h2>{kid_contacts()}<div class="kd-access scroll-reveal"><span class="kd-e" aria-hidden="true">📍</span><div><b>Rue de Rome 18, 4800 Verviers</b><p>On entre par la rue de Rome ou par le parc Fabiola, où se trouve la piscine communale.</p></div>{btn("Itinéraire", "https://www.google.com/maps/search/?api=1&amp;query=Rue+de+Rome+18+4800+Verviers", "outline", True)}</div>', "kd-soft", "infos-pratiques") + \
         kid_bridge() + '</div>'
 
-@page("maternelle.html", "École maternelle · Collège SFX1 Verviers", "L’école maternelle du Collège SFX1 à Verviers : jouer, découvrir, grandir. Horaires et informations pratiques.", "maternelle.html")
+@page("maternelle.html", "École maternelle à Verviers · Collège SFX1", "L’école maternelle du Collège SFX1 à Verviers : jouer, découvrir, grandir. Horaires et informations pratiques.", "maternelle.html")
 def p_maternelle():
     return '<div class="kid">' + kid_hero("École fondamentale · maternelle", "Mes premiers pas<br><span>à l’école !</span>", "Jouer, explorer, découvrir les autres et grandir en confiance, dans une école verte au cœur de Verviers.", [("Fondamental", "fondamental.html"), ("Maternelle", None)], ["🧸 Journée dès 8h15", "🏠 Garderie gratuite de 7h30 à 15h30", "🌳 Un cadre verdoyant"]) + \
         section("Une journée chez les petits", f'<h2>Ma journée, pas à pas.</h2>{kid_day(F["h_mat"])}') + \
         section("Grandir ensemble", f'<div class="kd-split"><div><h2>Apprendre en <span class="kd-hl">jouant</span>.</h2><p class="lead">En maternelle, chaque enfant découvre le plaisir d’apprendre : on manipule, on chante, on crée, on s’exprime et on apprend à vivre avec les autres.</p><p>Les équipes accompagnent chacun à son rythme, avec bienveillance, pour préparer en douceur l’entrée en primaire.</p>{btn("Nous contacter", "fondamental.html#infos-pratiques", "outline")}</div><div class="kd-photo">{kid_illus("classe", "Illustration : deux enfants en classe devant le tableau")}</div></div>', "kd-soft") + \
         section("Et ensuite ?", f'<div class="kd-bridge"><div><h2>Cap sur la primaire !</h2><p class="lead">Projets citoyens, sorties, spectacles : découvrez la vie à l’école primaire.</p></div>{btn("L’école primaire", "primaire.html")}</div>') + '</div>'
 
-@page("primaire.html", "École primaire · Collège SFX1 Verviers", "L’école primaire du Collège SFX1 à Verviers : apprendre, agir et vivre ensemble. Projets, sorties, horaires.", "primaire.html")
+@page("primaire.html", "École primaire à Verviers · Collège SFX1", "L’école primaire du Collège SFX1 à Verviers : apprendre, agir et vivre ensemble. Projets, sorties, horaires.", "primaire.html")
 def p_primaire():
     return '<div class="kid">' + kid_hero("École fondamentale · primaire", "Apprendre, agir<br><span>et vivre ensemble !</span>", "Des apprentissages solides, des projets citoyens et plein de découvertes, de la 1re à la 6e primaire.", [("Fondamental", "fondamental.html"), ("Primaire", None)], ["🐘 Les lois d’Elmer", "🎭 Théâtre", "🎄 Spectacle de Noël"]) + \
         section("Une journée en primaire", f'<h2>Ma journée, pas à pas.</h2>{kid_day(F["h_prim"])}') + \
@@ -730,7 +760,7 @@ def p_documents():
     return page_hero("Ressources · Téléchargements", "Les documents utiles, au même endroit.", "Grilles, options, projets pédagogiques et règlements : une bibliothèque accessible aux familles.", [("Documents", None)]) + \
         section("Bibliothèque", f'<div class="doc-tools"><div class="toolbar" style="margin:0" role="group" aria-label="Filtrer par catégorie" data-filter-group="docsbox">{chips}</div><label class="doc-search"><span class="sr-only">Rechercher un document</span><input type="search" placeholder="Rechercher un document…" data-search="docsbox"></label></div><p id="docsbox-live" class="sr-only" aria-live="polite"></p><div class="doc-grid" id="docsbox">{"".join(doc_card(d) for d in C["documents"])}</div><div class="empty-state">Aucun document ne correspond à votre recherche.</div><p class="media-note">Légende : <span class="badge pdf">PDF</span> fichier à télécharger · <span class="badge drive">Dossier Google Drive</span> dossier contenant un ou plusieurs documents · <span class="badge ancien">Ancien site</span> lien provisoire. Les documents institutionnels restent hébergés à leur emplacement d’origine.</p>')
 
-@page("contact.html", "Contact & accès · Collège SFX1 Verviers", "Coordonnées, plan d’accès et formulaire de contact du Collège Saint-François-Xavier I, rue de Rome 18, 4800 Verviers.")
+@page("contact.html", "Contact et accès · Collège Saint-François-Xavier Verviers (SFX1)", "Coordonnées, plan d’accès et formulaire de contact du Collège Saint-François-Xavier I, rue de Rome 18, 4800 Verviers.")
 def p_contact():
     osm = "https://www.openstreetmap.org/export/embed.html?bbox=5.8560%2C50.5850%2C5.8720%2C50.5930&amp;layer=mapnik"
     return page_hero("Contact & accès", "Rencontrons-nous.", "Une question sur le Collège, les enseignements, les inscriptions ou la vie scolaire ?", [("Contact", None)]) + \
@@ -790,7 +820,9 @@ def build():
     lg = Image.open(SRC / "img/logo-sfxun.jpg").convert("RGB")
     sq = lg.crop((18, 8, 18 + 266, 8 + 266))
     sq.resize((64, 64), Image.LANCZOS).save(OUT / "favicon.png"); sq.resize((180, 180), Image.LANCZOS).save(OUT / "apple-touch-icon.png")
-    urls = "".join(f"<url><loc>{SITE_URL}/{'' if f == 'index.html' else f}</loc></url>" for f in PAGES if f not in ("404.html", "merci.html"))
+    from datetime import date as _date
+    _maj = _date.today().isoformat()
+    urls = "".join(f"<url><loc>{SITE_URL}/{'' if f == 'index.html' else f}</loc><lastmod>{_maj}</lastmod></url>" for f in PAGES if f not in ("404.html", "merci.html"))
     (OUT / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
     if PUBLIE:
         (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: {SITE_URL}/sitemap.xml\n")
