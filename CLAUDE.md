@@ -1,0 +1,80 @@
+# Site du Collège Saint-François-Xavier I (SFX1) — Verviers
+
+Site officiel de l'école, en production sur **https://sfx1.org** (www.sfx1.org redirige vers sfx1.org).
+Collège Saint-François-Xavier I, Rue de Rome 18, 4800 Verviers · 087 39 39 39 · info@sfx1.org.
+Responsable : Anthony Cipolla (directeur, anthony.cipolla@sfx1.org). Langue du site et des échanges : **français**.
+
+## Règles à respecter (cahier des charges, toujours d'application)
+
+- Ne jamais supprimer une rubrique ou un contenu de référence sans validation explicite.
+- Respecter les textes institutionnels et les documents officiels (projet éducatif, ROI, grilles) : pas de réécriture du fond.
+- Ne pas inventer d'actualités, de chiffres ou de dates présentés comme réels. En cas de doute, demander.
+- RGPD : prudence sur les photos d'élèves (mineurs, autorisations) et sur les formulaires.
+- Accessibilité (textes alternatifs, contrastes, focus visible, navigation clavier) et performance (images optimisées, pas de dépendance lourde).
+- Conserver tous les fichiers sources.
+- **DNS GoDaddy : ne jamais toucher aux enregistrements MX ni TXT existants** (messagerie Google Workspace). Le domaine reste enregistré chez GoDaddy. Enregistrements du site (depuis le 30/11/2026, hébergement OVH) : A @ et A salleducentre → 145.239.37.162 ; AAAA @ et AAAA salleducentre → 2001:41d0:301::30 ; CNAME www → sfx1.org ; TXT ovhcontrol et ovhcontrol.salleducentre (vérification OVH).
+- Le site est publié (mode production) : aucune mention « à valider », aucune bannière de test.
+- Ne jamais mentionner SFX2 / Institut Saint-François-Xavier 2 / Saints-Anges dans les contenus (exception : articles de presse existants sur la semaine jésuite).
+
+## Architecture
+
+Site **statique généré en Python** (aucun framework).
+
+- `build.py` — générateur unique : gabarits en f-strings, une fonction par page décorée par `@page("fichier.html", titre, description, …)`, fonctions de blocs (`section()`, `btn()`, `pic()`, `kid_*` pour le fondamental, `salle_band()`, `grands_projets_html()`…).
+- `data/contenus/*.json` — **un fichier JSON par rubrique** (actualités, équipe, fondamental, immersion_v2, tronc_commun, portes_ouvertes, salle, grands_projets, pedagogie, partenaires, options_site…). Chargés dans le dictionnaire `C`.
+- `data/schema.json` — normalisation dictionnaires ↔ listes pour l'interface d'administration.
+- `data/grilles.json` — grilles horaires des 2e et 3e degrés.
+- `css/v5.css` (styles), `js/site.js` (menu, filtres, formulaire, crayons d'administration, barre mobile), `img/` (photos en .jpg + .webp, variantes 800/1600), `documents/` (PDF), `fonts/`, `icons/`.
+- `admin/index.html` + `admin/config.yml` — interface d'administration **Sveltia CMS** (compatible Decap), backend GitHub sur ce dépôt. Toute nouvelle rubrique JSON doit être déclarée dans `config.yml` ET reliée à sa section via le dictionnaire `EDIT` de `build.py` (titre de la section → nom de l'entrée) pour afficher le crayon.
+- `.github/workflows/deploy-ovh.yml` — à chaque push sur `main`, GitHub Actions génère le site (`SFX1_HEBERGEUR=ovh python build.py public`) et l'envoie par SFTP dans `www/` chez OVH, ainsi que `salleducentre/` dans le dossier `salleducentre/`. Secrets du dépôt : `OVH_SFTP_HOST`, `OVH_SFTP_USER`, `OVH_SFTP_PASSWORD`.
+- `netlify.toml` — ancienne construction Netlify, encore active jusqu'à la suppression de Netlify (voir MIGRATION-OVH.md).
+- `outils/verifier-site.py` — vérification automatique (liens, ancres, images, débordements, erreurs console, bureau + mobile).
+- `outil-pdf-grilles.py` — génération des PDF de grilles horaires.
+- `deploy/` — fichiers copiés à la racine du site : `.htaccess` (OVH : en-têtes, https, www → sfx1.org, adresses sans .html, /portes-ouvertes/inscriptions) et `contact.php` (formulaire envoyé via Google Workspace SMTP ; identifiants dans `~/config-sfx1/smtp.php` sur le serveur, hors du dépôt).
+- `salleducentre/` — site d'une page de la Salle du Centre (indépendant de `build.py`).
+- `MIGRATION-OVH.md` — repères OVH, avancement et étapes restantes de la sortie de Netlify.
+
+### Options du site (`data/contenus/options_site.json`)
+`publication: true` (production : désactive `tbv()`, bannière de démo et noindex), `afficher_videos: false`, `adresse_site: https://sfx1.org`, `portail_url: https://sites.google.com/view/sfx1-verviers` (bouton « Mon espace », portail réservé aux enseignants).
+
+## Commandes
+
+```bash
+pip install -r requirements.txt            # Pillow
+python build.py ../SFX1_TEST               # génère le site dans un dossier de test (hors du dépôt)
+python -m http.server 8000 -d ../SFX1_TEST # aperçu local sur http://localhost:8000
+python outils/verifier-site.py ../SFX1_TEST ../captures   # vérification (pip install playwright && playwright install chromium)
+```
+
+Le dossier `public/` est ignoré par git : GitHub Actions le génère lui-même. `SFX1_HEBERGEUR=ovh` produit la version OVH (formulaire `contact.php`, hébergeur OVH SAS dans les mentions légales).
+
+## Publication
+
+- Hébergement : **OVHcloud, offre Pro** (`ftwcuim.cluster130.hosting.ovh.net`, compte equipe.site@sfx1.org), certificats Let's Encrypt. Multisite : sfx1.org et www.sfx1.org → `./www`, salleducentre.sfx1.org → `./salleducentre`.
+- Dépôt GitHub privé **Equipe-Site-SFX1/Site-SFX1** (organisation, propriétaires : anthonycipolla83 et le compte equipe.site), branche `main`. Chaque push publie le site chez OVH en environ 1 minute (suivi : onglet Actions du dépôt).
+- Les modifications de contenu faites dans `/admin/` (crayons) créent des commits directement sur `main` : **toujours faire `git pull` avant de travailler**.
+- Toujours générer le site et lancer `outils/verifier-site.py` avant un commit (résultat attendu : « AUCUN PROBLÈME »). Vérifier aussi visuellement la page modifiée en 1280 px et 390 px.
+- Ne jamais committer de jeton, mot de passe ou fichier `.env`.
+
+## Points de contenu importants
+
+- **Immersion en néerlandais** (heures par semaine, cours de néerlandais compris) : S1 8 h · S2 10 h · S3 10 h · 3e 11 h (maximum) · 4e 9 h (4 néerlandais + 2 histoire + 2 géographie + 1 actualité ; sciences en français) · 5e-6e 8 h. Ne pas écrire « ancien système » pour la 4e. Les cours en immersion sont **surlignés en jaune** dans les grilles (néerlandais compris).
+- **Tronc commun** : S1 dès 2026-2027, S2 dès 2027-2028, S3 dès 2028-2029. Grille S1-S2-S3 sans colonne « Observations » ni remarques sous le total.
+- **Sortie de midi** : les S1, S2 et S3 (1re, 2e, 3e) ne peuvent pas sortir.
+- **Fondamental** : garderie gratuite de 7h30 à 15h30 ; maternelle (M1-M3) journée dès 8h15 ; primaire cours dès 8h30 ; reprise 13h00 (cours, ou activités/sieste en maternelle). Projets : les lois d'Elmer, théâtre, spectacle de Noël. Gestionnaire économe : M. Bernard Goedseels, 087 39 39 10.
+- **Pédagogie** : 4C, cycle ignatien, six thèmes d'année (Cura personalis, Discernement, Foi et justice, A priori favorable, Exercices, Excellence).
+- **Grands projets** (page Vie à SFX1) : Vélo3 (toutes les 3e, 3 jours, environ 180 km, départ variable) et Gospel (plus de 40 ans, avant Pâques, une cause solidaire différente chaque année).
+- **Salle du Centre** : https://salleducentre.sfx1.org (bouton à côté de « Mon espace », bandeau au-dessus des portes ouvertes sur l'accueil, lien dans le menu « Vie à SFX1 »). Sources dans `salleducentre/`.
+- Formulaire de contact : `contact.php` → info@sfx1.org via le SMTP Google Workspace de equipe.site@sfx1.org (le SPF `-all` n'autorise que Google à envoyer pour sfx1.org). Instagram : https://www.instagram.com/collegesfx1/.
+- Portes ouvertes : samedi 30 janvier 2027 (créneaux 9h, 11h, 14h, 16h).
+
+## En attente
+
+- Adresse de l'application de réservation des portes ouvertes (`portes_ouvertes.json` : `inscription_url`, `reservation_ouverte`).
+- Adresse de l'application d'agenda (`agenda_app.json`).
+- Dernière version des grilles du 2e et du 3e degré (PDF) ; choix religion/morale et langues de LM II ; thème de l'année en cours.
+- Vidéos (MP4 ou chaîne YouTube) ; logos des partenaires ; vraies photos du fondamental (avec autorisations).
+- Page `/reservation` sur le site de la Salle du Centre (intégration de l'Apps Script de billetterie en iframe).
+- Référencement : propriété de domaine sfx1.org dans Google Search Console (TXT chez GoDaddy) + envoi de sitemap.xml. Fiche d'établissement Google : faite. Données structurées schema.org (école, site, portes ouvertes) dans `build.py`.
+- Formulaire de contact : mot de passe d'application Google de equipe.site@sfx1.org à créer, puis `~/config-sfx1/smtp.php` sur OVH.
+- Connexion à /admin/ sans Netlify (bouton GitHub via Cloudflare) pour les 4 éditeurs : equipe.site, anthony.cipolla, cedric.schmetz, bruno.dethier ; puis suppression de Netlify.
