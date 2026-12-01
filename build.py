@@ -6,7 +6,7 @@ Produit un site HTML/CSS/JS autonome : chaque page est un vrai fichier .html,
 testable par double-clic sur index.html, publiable tel quel sur Netlify ou OVHcloud.
 Les contenus éditables sont dans data/*.json.
 """
-import json, os, shutil, sys, html
+import json, os, re, shutil, sys, html
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent
@@ -109,7 +109,7 @@ EDIT = {"Actualités": "actualites", "À la une": "actualites", "Les plus récen
         "Moments clés": "moments", "Ils sont passés par SFX1": "anciens_celebres", "Notre équipe": "equipe",
         "Infos pratiques": "fondamental", "Une journée chez les petits": "fondamental", "Une journée en primaire": "fondamental",
         "Nos projets": "fondamental", "Nos coordonnées": "formulaire", "Notre pédagogie": "pedagogie", "S’inscrire": "portes_ouvertes", "Se renseigner": "portes_ouvertes",
-        "L’excellence à SFX1": "dispositifs"}
+        "L’excellence à SFX1": "dispositifs", "Questions fréquentes": "faq"}
 
 def section(eyebrow, content, cls="", sid=""):
     i = f' id="{sid}"' if sid else ""
@@ -340,8 +340,42 @@ def po_event_ld():
             "organizer": {"@id": SITE_URL + "/#ecole"}, "isAccessibleForFree": True, "url": SITE_URL + "/portes-ouvertes.html",
             "image": SITE_URL + "/img/cour-automne-1600.jpg",
             "description": f"Visites du Collège le {PO.get('date_txt', '')} (créneaux : {', '.join(PO.get('creneaux', []))}). Inscription obligatoire."}
-def ld_json(fname):
+# Questions fréquentes (data/contenus/faq.json) : affichées sur la page et déclarées à Google (FAQPage).
+FAQ_LD = {}
+def _faq_texte(r):
+    _h = lambda t: re.sub(r"(\d)h\b", r"\1 h", str(t))
+    imm = " ; ".join(f"{a[0]}{' (' + a[1] + ')' if a[1] else ''} : {_h(a[3])}" for a in C["immersion_v2"]["annees"])
+    po = f"{PO.get('date_txt', '').lower()}, créneaux à {', '.join(PO.get('creneaux', []))}, inscription obligatoire"
+    return r.replace("[[heures_immersion]]", imm).replace("[[portes_ouvertes]]", po)
+def faq_html(cle, fname):
+    items = [(q["q"], _faq_texte(q["r"])) for q in C.get("faq", {}).get(cle, []) if q.get("q") and q.get("r")]
+    if not items:
+        return ""
+    FAQ_LD[fname] = items
+    corps = "".join(f'<details><summary>{esc(q)}</summary><p>{esc(r)}</p></details>' for q, r in items)
+    return section("Questions fréquentes", f'<h2>Vos questions, nos réponses.</h2><div class="faq">{corps}</div>')
+def breadcrumb_ld(fname, body):
+    import re as _re, html as _html
+    m = _re.search(r'<nav class="crumbs"[^>]*>(.*?)</nav>', body, _re.S)
+    if not m or fname == "index.html":
+        return None
+    items = []
+    for a in _re.finditer(r'<a href="([^"]+)">(.*?)</a>|</span>([^<]+)', m.group(1)):
+        href, txt, last = a.groups()
+        nom = _html.unescape(_re.sub(r"<[^>]+>", "", txt or last or "")).strip()
+        if not nom:
+            continue
+        url = SITE_URL + "/" + ("" if (href or "").startswith("index.html") else (href or fname))
+        items.append({"@type": "ListItem", "position": len(items) + 1, "name": nom, "item": url})
+    return {"@type": "BreadcrumbList", "itemListElement": items} if len(items) > 1 else None
+def ld_json(fname, body=""):
     graph = [ECOLE_LD, SITE_LD] if fname == "index.html" else []
+    bc = breadcrumb_ld(fname, body)
+    if bc:
+        graph.append(bc)
+    if FAQ_LD.get(fname):
+        graph.append({"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q,
+                      "acceptedAnswer": {"@type": "Answer", "text": r}} for q, r in FAQ_LD[fname]]})
     if fname in ("index.html", "portes-ouvertes.html") and po_event_ld():
         graph.append(po_event_ld())
     if not graph:
@@ -375,7 +409,7 @@ def layout(fname, title, desc, body, current=None):
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/v5.css">
-{ld_json(fname)}
+{ld_json(fname, body)}
 <script type="speculationrules">{{"prerender":[{{"where":{{"href_matches":"/*"}},"eagerness":"moderate"}}]}}</script>
 </head>
 <body>
@@ -544,6 +578,7 @@ def p_secondaire():
         (section("En vidéo", f'<h2>Un accompagnement personnalisé.</h2>{videos_grid("secondaire")}') if SHOW_VID else "") + \
         section("Après le premier degré", f'<div class="split"><div><h2>Diversifier progressivement.</h2><p class="lead">{esc(C["tronc_commun"]["apres"])}</p>{btn("Grille du tronc commun", "grilles.html#tc", "outline")}</div><div class="opt-cloud"><h3>Options actuelles</h3><p class="media-note">Susceptibles d’évoluer selon le cadre décrétal.</p><div>{"".join(f"<span>{esc(o)}</span>" for o in C["tronc_commun"]["options"])}</div><h3>Activités complémentaires</h3><div>{"".join(f"<span class=act>{esc(o)}</span>" for o in C["tronc_commun"]["activites"])}</div></div></div>', "soft") + \
         section("Informations pratiques", f'<h2>Le quotidien au Collège.</h2><div class="info-cards">{"".join(f'<div class="info-card scroll-reveal"><span class="ico" aria-hidden="true">{ic}</span><h3>{esc(t)}</h3><ul class="ticks">{"".join(f"<li>{esc(x)}</li>" for x in items)}</ul></div>' for t, items, ic in C["infos_pratiques"])}</div>') + \
+        faq_html("secondaire", "secondaire.html") + \
         section("Les ressources", f'<div class="banner"><div><h2>Choisir ses options.</h2><p>Consulter les grilles horaires et les descriptions détaillées de chaque degré.</p></div>{btn("Voir les grilles", "grilles.html", "light")}</div>')
 
 def grid_table(d):
@@ -615,6 +650,7 @@ def p_immersion():
         section("Les langues à SFX1", f'<h2>Une progression de la S1 à la rhéto.</h2><div class="info-cards">{langs}</div>', "soft") + \
         section("En classe", f'<div class="split"><div><h2>Travailler ensemble, en néerlandais.</h2><p class="lead">Travaux en binômes, dossiers thématiques, recherches : les élèves pratiquent la langue au quotidien.</p></div><div class="photo-frame">{pic("immersion-binome", "Deux élèves travaillant sur un exercice en néerlandais", sizes="(max-width:650px) 100vw, 600px")}</div></div>') + \
         (section("En vidéo", f'<h2>L’immersion racontée par le Collège.</h2>{videos_grid("immersion")}') if SHOW_VID else "") + \
+        faq_html("immersion", "immersion.html") + \
         section("Se renseigner", f'<div class="banner"><div><h2>Une question sur l’immersion ?</h2><p>Notre équipe pourra préciser les conditions d’accès et les modalités actuelles.</p></div>{btn("Nous contacter", "contact.html", "light")}</div>')
 
 F = C["fondamental"]
@@ -688,6 +724,7 @@ def p_fondamental():
         section("Nos deux écoles", f'<h2>Choisis ton école !</h2><div class="kd-doors"><a class="kd-door kd-door-m scroll-reveal" href="maternelle.html"><span class="kd-e" aria-hidden="true">🧸</span><small>De la 1re à la 3e maternelle</small><b>L’école maternelle</b><span>Jouer, explorer, découvrir les autres et grandir en confiance.</span><i aria-hidden="true">→</i></a><a class="kd-door kd-door-p scroll-reveal" href="primaire.html"><span class="kd-e" aria-hidden="true">✏️</span><small>De la 1re à la 6e primaire</small><b>L’école primaire</b><span>Apprendre, créer, agir ensemble et devenir un vrai citoyen.</span><i aria-hidden="true">→</i></a></div>', "kd-soft") + \
         section("Nos projets", f'<h2>Une école pleine de projets.</h2>{kid_projects(F["projets"])}') + \
         section("Infos pratiques", f'<h2>On vous répond.</h2>{kid_contacts()}<div class="kd-access scroll-reveal"><span class="kd-e" aria-hidden="true">📍</span><div><b>Rue de Rome 18, 4800 Verviers</b><p>On entre par la rue de Rome ou par le parc Fabiola, où se trouve la piscine communale.</p></div>{btn("Itinéraire", "https://www.google.com/maps/search/?api=1&amp;query=Rue+de+Rome+18+4800+Verviers", "outline", True)}</div>', "kd-soft", "infos-pratiques") + \
+        faq_html("fondamental", "fondamental.html") + \
         kid_bridge() + '</div>'
 
 @page("maternelle.html", "École maternelle à Verviers · Collège SFX1", "L’école maternelle du Collège SFX1 à Verviers : jouer, découvrir, grandir. Horaires et informations pratiques.", "maternelle.html")

@@ -662,3 +662,12 @@ tr.is-nl>:first-child:after{content:none}
 .topbar .salle-head img{width:104px!important;height:auto!important;max-width:none!important}
 @media(max-width:1440px){.topbar .salle-head img{width:92px!important}}
 @media(max-width:1300px){.topbar .salle-head img{width:76px!important}.topbar .salle-head{padding:0 8px;margin-right:4px}}
+/* Questions fréquentes (Immersion, Secondaire, Fondamental) */
+.faq{display:grid;gap:12px;margin-top:10px}
+.faq details{border:1px solid var(--line);border-radius:16px;background:#fff;transition:box-shadow .25s,border-color .25s}
+.faq details[open]{border-color:#dcb7c3;box-shadow:0 10px 26px #3314210f}
+.faq summary{list-style:none;cursor:pointer;padding:17px 18px;display:flex;justify-content:space-between;gap:12px;align-items:center;font-weight:800}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";font-size:22px;line-height:1;color:var(--wine);transition:transform .25s;flex:none}
+.faq details[open] summary:after{transform:rotate(45deg)}
+.faq details p{margin:0;padding:0 18px 18px;line-height:1.65;color:#5b5559}

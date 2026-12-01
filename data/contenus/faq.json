@@ -1,0 +1,26 @@
+{
+ "faq": {
+  "immersion": [
+   {"q": "Combien d’heures de cours en néerlandais par semaine ?", "r": "Selon l’année, cours de néerlandais compris : [[heures_immersion]]."},
+   {"q": "Faut-il déjà parler néerlandais pour entrer en immersion ?", "r": "Non. Grâce à une méthode progressive et un accompagnement attentif, l’immersion est ouverte à tous, y compris aux élèves qui n’ont jamais étudié le néerlandais."},
+   {"q": "Quelle méthode est utilisée ?", "r": "La méthode EMILE (Enseignement d’une Matière par l’Intégration d’une Langue Étrangère) : le cours de néerlandais et certains cours de matières sont donnés entièrement en néerlandais, selon l’année."},
+   {"q": "Les cours en immersion sont-ils évalués comme les autres ?", "r": "Oui. En fin de troisième année, les compétences dans les cours donnés en immersion sont évaluées sur base des mêmes programmes et référentiels que les cours dispensés en français."},
+   {"q": "Comment en savoir plus sur l’immersion ?", "r": "Venez aux portes ouvertes ([[portes_ouvertes]]) ou contactez le Collège au 087 39 39 39 ou à info@sfx1.org."}
+  ],
+  "secondaire": [
+   {"q": "Quand le tronc commun commence-t-il au Collège ?", "r": "Le tronc commun s’applique progressivement : en 1re année (S1) dès 2026-2027, en 2e année (S2) dès 2027-2028 et en 3e année (S3) dès 2028-2029."},
+   {"q": "Comment fonctionnent les options ?", "r": "À partir de la troisième année, tous les élèves complètent la formation commune par deux blocs d’options de 4 heures, pour un total de 8 heures par semaine. Le détail est présenté sur la page « Grilles horaires et options »."},
+   {"q": "Les élèves peuvent-ils sortir le midi ?", "r": "Les élèves de S1, S2 et S3 (1re, 2e et 3e années) ne peuvent pas quitter l’école sur le temps de midi. Soupe et sandwichs peuvent être commandés chaque matin sur place."},
+   {"q": "Y a-t-il des études surveillées ?", "r": "Oui, tous les jours : dès 8h00, sur le temps de midi (sauf le mercredi) et jusqu’à 17h15."},
+   {"q": "Les élèves travaillent-ils avec un ordinateur ?", "r": "Oui : dès la S1, chaque élève dispose d’un Chromebook et d’un casier sécurisé. Une équipe numérique accompagne élèves et parents, sur place et en ligne."},
+   {"q": "Peut-on suivre l’immersion en néerlandais ?", "r": "Oui, de la 1re à la 6e année secondaire, avec 8 à 11 heures par semaine en néerlandais selon l’année. Tous les détails sont sur la page « Immersion en néerlandais »."}
+  ],
+  "fondamental": [
+   {"q": "Y a-t-il une garderie ?", "r": "Oui, une garderie gratuite est ouverte de 7h30 à 15h30."},
+   {"q": "Quels sont les horaires de l’école ?", "r": "En maternelle, la journée commence à 8h15 ; en primaire, les cours commencent à 8h30. La matinée se termine à 11h50 et reprend à 13h00 (cours, ou activités et sieste en maternelle). Les cours se terminent à 14h40."},
+   {"q": "De quel âge à quel âge accueillez-vous les enfants ?", "r": "De la 1re maternelle à la 6e primaire. Après la 6e, les élèves peuvent poursuivre leur parcours au Collège, juste à côté."},
+   {"q": "Où se trouve l’école et par où entrer ?", "r": "Rue de Rome 18, 4800 Verviers. On entre par la rue de Rome ou par le parc Fabiola, où se trouve la piscine communale."},
+   {"q": "Comment contacter l’école fondamentale ?", "r": "Secrétariat : 087 39 39 30 ou secretariat.fondamental@sfx1.org."}
+  ]
+ }
+}

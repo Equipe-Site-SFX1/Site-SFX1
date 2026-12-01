@@ -144,6 +144,36 @@ collections:
               - {name: q, label: "Idée reçue", widget: string}
               - {name: r, label: Réponse, widget: text}
 
+      - name: faq
+        label: "Questions fréquentes (Immersion, Secondaire, Fondamental)"
+        file: data/contenus/faq.json
+        fields:
+          - name: faq
+            label: "Questions fréquentes"
+            widget: object
+            fields:
+              - name: immersion
+                label: "Page Immersion"
+                widget: list
+                summary: "{{fields.q}}"
+                fields:
+                  - {name: q, label: Question, widget: string}
+                  - {name: r, label: Réponse, widget: text, hint: "[[heures_immersion]] et [[portes_ouvertes]] sont remplacés automatiquement par les heures d’immersion et la date des portes ouvertes."}
+              - name: secondaire
+                label: "Page Secondaire"
+                widget: list
+                summary: "{{fields.q}}"
+                fields:
+                  - {name: q, label: Question, widget: string}
+                  - {name: r, label: Réponse, widget: text, hint: "[[heures_immersion]] et [[portes_ouvertes]] sont remplacés automatiquement par les heures d’immersion et la date des portes ouvertes."}
+              - name: fondamental
+                label: "Page Fondamental"
+                widget: list
+                summary: "{{fields.q}}"
+                fields:
+                  - {name: q, label: Question, widget: string}
+                  - {name: r, label: Réponse, widget: text, hint: "[[heures_immersion]] et [[portes_ouvertes]] sont remplacés automatiquement par les heures d’immersion et la date des portes ouvertes."}
+
       - name: tronc_commun
         label: "Grille du tronc commun"
         file: data/contenus/tronc_commun.json
