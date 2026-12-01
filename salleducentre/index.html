@@ -281,12 +281,13 @@ footer svg{height:56px;width:auto;color:#fff}
 
 <script>
 {
-/* Chaque spectacle a son propre lien de réservation (champ url). Les boutons « Réserver » généraux mènent au prochain spectacle réservable. */
+/* Chaque spectacle a son propre lien de réservation (champ url). Les boutons « Réserver » généraux mènent au prochain spectacle réservable.
+   La billetterie est hébergée ici (/reservation/) : la page Apps Script ne s'ouvre pas sur de nombreux téléphones. */
 
 const G={conference:'Conférence',concert:'Concert',theatre:'Théâtre',humour:'Humour',jeune:'Jeune public',danse:'Danse'};
 const SHOWS=[
  {id:'gronowski',t:'Simon Gronowski',sub:'L’enfant du 20e convoi',g:'conference',d:'2027-01-06T18:30',p:'',dur:'',une:1,
-  url:'https://script.google.com/macros/s/AKfycbz8vac_vzQJbTTuXXeGTAdgY86k9m7qgmCF65vzBMqofon2xe1y_HP0Z7uQTvgTCC1lRQ/exec',
+  url:'/reservation/',
   x:'Le 19 avril 1943, à 11 ans, il sautait d’un train de déportation parti de Malines vers Auschwitz. L’un des derniers témoins de la Shoah en Belgique vient raconter son histoire.'}];
 /* Prochainement : spectacles annoncés sans date. Ajoutez une date et déplacez-les dans SHOWS quand elle est connue. */
 const SOON=[
