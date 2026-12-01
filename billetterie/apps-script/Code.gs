@@ -119,13 +119,11 @@ function accLiberes_(busy,debut,now){
 function candidates_(reserved,liberes){liberes=liberes||new Set();return SEAT_ROWS.filter(x=>(!isAcc_(x[0])||liberes.has(x[1]+x[2]))&&!reserved.has(x[1]+x[2]));}
 /** Nombre de places proposées au public (hors emplacements fauteuil). */
 function placesLibres_(busy,liberes){return candidates_(busy.seats,liberes).length;}
-/* Géométrie réelle (plan de la salle, 02/12/2026) : siège n°1 du même côté dans toutes les rangées ;
- * rangées P–S (11-12 sièges) alignées côté des numéros élevés ; passage transversal entre I et J. */
-const RANGS_ALIGNES_HAUT='PQRS',LARGEUR_REF=15.5,PASSAGES=['IJ'];
+/* Géométrie réelle (plan de la salle) : toutes les rangées sont centrées dans la salle
+ * (ex. P1 se trouve derrière O3-O4) ; passage transversal entre I et J. */
+const PASSAGES=['IJ'];
 /** Position du siège par rapport à l'axe central de la salle (en sièges ; 0 = centre). */
-function posCentre_(L,num){return RANGS_ALIGNES_HAUT.indexOf(L)>=0?num-ROW_SIZE[L]+(LARGEUR_REF-1)/2:num-(ROW_SIZE[L]+1)/2;}
-/** Places vides à gauche de la rangée sur les plans (rangées alignées côté numéros élevés). */
-function decalage_(L){return RANGS_ALIGNES_HAUT.indexOf(L)>=0?Math.max(0,15-ROW_SIZE[L]):0;}
+function posCentre_(L,num){return num-(ROW_SIZE[L]+1)/2;}
 /** Deux rangées qui se suivent sans passage entre elles. */
 function voisines_(L1,L2){return Math.abs(HALL_ROWS.indexOf(L1)-HALL_ROWS.indexOf(L2))===1&&PASSAGES.indexOf(L1+L2)<0&&PASSAGES.indexOf(L2+L1)<0;}
 /** Le placement retenu est-il « côte à côte » (une seule rangée, sans trou) ? */
@@ -774,7 +772,7 @@ function seatMap_(rows){
     });
   });
   return {
-    rows:Object.keys(byRow).sort().map(letter=>({letter,offset:decalage_(letter),seats:byRow[letter].sort((a,b)=>a.number-b.number)})),
+    rows:Object.keys(byRow).sort().map(letter=>({letter,seats:byRow[letter].sort((a,b)=>a.number-b.number)})),
     pmr:[
       {label:'PMR1',occupied:busy.pmr.has('PMR1'),guest:guest.PMR1?guest.PMR1.name:''},
       {label:'PMR2',occupied:busy.pmr.has('PMR2'),guest:guest.PMR2?guest.PMR2.name:''}
@@ -832,7 +830,7 @@ function planPartage(v){
   rows.forEach(r=>{const st=String(r[C.STATUS]);if(!ACTIVE.includes(st))return;const k=st===STATUS.PAID?'paye':st===STATUS.GUEST?'invite':'attente';
     seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(x=>{etat[x]=k;});});
   const compte={paye:0,attente:0,invite:0,libre:0};
-  const rangs=HALL_ROWS.map(L=>({r:L,d:decalage_(L),s:SEAT_ROWS.filter(x=>x[1]===L).map(x=>{const l=L+x[2];let k=etat[l]||(isAcc_(x[0])&&!lib.has(l)?'pmr':'libre');if(k!=='pmr')compte[k]++;return [x[2],k];})}));
+  const rangs=HALL_ROWS.map(L=>({r:L,s:SEAT_ROWS.filter(x=>x[1]===L).map(x=>{const l=L+x[2];let k=etat[l]||(isAcc_(x[0])&&!lib.has(l)?'pmr':'libre');if(k!=='pmr')compte[k]++;return [x[2],k];})}));
   const out={titre:c.title,date:c.date,heure:c.time,vente:c.sale,rangs,pmr:['PMR1','PMR2'].map(x=>[x,etat[x]||'libre']),compte,maj:Utilities.formatDate(new Date(),'Europe/Brussels','dd/MM/yyyy HH:mm')};
   try{cache.put(key,JSON.stringify(out),30);}catch(e){}
   return out;

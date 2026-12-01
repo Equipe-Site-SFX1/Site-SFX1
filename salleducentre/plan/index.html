@@ -29,7 +29,6 @@
     .lettre{text-align:center;font-weight:700;color:var(--wine);font-size:13px}
     .sieges{display:flex;flex-wrap:nowrap;gap:3px;justify-content:center;min-width:0}
     .s{flex:none;width:min(34px,calc((100% - 45px) / 16));height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;overflow:hidden}
-    .s.vide{visibility:hidden}
     .allee{text-align:center;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:1px dashed #d6c4cb;border-bottom:1px dashed #d6c4cb;padding:3px;margin:6px 0}
     .libre{background:var(--libre);color:var(--libre-t)}
     .paye{background:var(--paye);color:var(--paye-t)}
@@ -75,7 +74,7 @@
     var h='<div class="stats">'+stat('paye',c.paye||0,'payées')+stat('attente',c.attente||0,'en attente')+stat('invite',c.invite||0,'invités')+stat('libre',c.libre||0,'libres')+'</div>';
     h+='<div class="stage">SCÈNE</div>';
     (d.rangs||[]).forEach(function(r){
-      h+='<div class="rang"><div class="lettre">'+esc(r.r)+'</div><div class="sieges">'+new Array((r.d||0)+1).join('<div class="s vide" aria-hidden="true"></div>');
+      h+='<div class="rang"><div class="lettre">'+esc(r.r)+'</div><div class="sieges">';
       r.s.forEach(function(x){h+='<div class="s '+esc(x[1])+'" title="'+esc(r.r+x[0]+' · '+(NOMS[x[1]]||x[1]))+'">'+esc(x[0])+'</div>';});
       h+='</div><div class="lettre">'+esc(r.r)+'</div></div>';
       if(r.r==='I')h+='<div class="allee">Passage (amphithéâtre)</div>';
