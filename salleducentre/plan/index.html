@@ -29,7 +29,6 @@
     .lettre{text-align:center;font-weight:700;color:var(--wine);font-size:13px}
     .sieges{display:flex;flex-wrap:nowrap;gap:3px;justify-content:center;min-width:0}
     .s{flex:none;width:min(34px,calc((100% - 45px) / 16));height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;overflow:hidden}
-    .allee{text-align:center;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:1px dashed #d6c4cb;border-bottom:1px dashed #d6c4cb;padding:3px;margin:6px 0}
     .libre{background:var(--libre);color:var(--libre-t)}
     .paye{background:var(--paye);color:var(--paye-t)}
     .attente{background:var(--attente);color:var(--attente-t)}
@@ -77,8 +76,7 @@
       h+='<div class="rang"><div class="lettre">'+esc(r.r)+'</div><div class="sieges">';
       r.s.forEach(function(x){h+='<div class="s '+esc(x[1])+'" title="'+esc(r.r+x[0]+' · '+(NOMS[x[1]]||x[1]))+'">'+esc(x[0])+'</div>';});
       h+='</div><div class="lettre">'+esc(r.r)+'</div></div>';
-      if(r.r==='I')h+='<div class="allee">Passage (amphithéâtre)</div>';
-      if(r.r==='J'){h+='<div class="pmrzone"><strong>Emplacements fauteuil (PMR)</strong><div class="slots">'+(d.pmr||[]).map(function(p){var k=p[1]==='libre'?'libre':p[1];return '<div class="slot '+esc(k)+'" title="'+esc(p[0]+' · '+(NOMS[k]||k))+'">'+esc(p[0])+'</div>';}).join('')+'</div></div>';}
+      if(r.r==='I'){h+='<div class="pmrzone"><strong>Passage (amphithéâtre) · emplacements fauteuil (PMR)</strong><div class="slots">'+(d.pmr||[]).map(function(p){var k=p[1]==='libre'?'libre':p[1];return '<div class="slot '+esc(k)+'" title="'+esc(p[0]+' · '+(NOMS[k]||k))+'">'+esc(p[0])+'</div>';}).join('')+'</div></div>';}
     });
     h+='<div class="legende">'+['libre','paye','attente','invite','pmr'].map(function(k){return '<span><i class="'+k+'"></i>'+NOMS[k]+'</span>';}).join('')+'</div>';
     h+='<p class="maj">Mis à jour le '+esc(d.maj||'')+' · actualisation automatique chaque minute. <button type="button" id="maj">Actualiser</button></p>';
