@@ -1,0 +1,85 @@
+// Tests hors Google du script de billetterie (faux tableur, faux Stripe). Usage : node billetterie/tests/test-code.js billetterie/apps-script/Code.gs billetterie/apps-script/API.gs
+const fs=require('fs'),vm=require('vm');
+const code=fs.readFileSync(process.argv[2],'utf8')+'\n'+fs.readFileSync(process.argv[3],'utf8');
+// ---------- faux tableur
+function mkSheet(name,rows){return {name,rows,validations:{},
+  getLastRow(){return this.rows.length},getMaxColumns(){return 30},insertColumnsAfter(){},
+  getRange(r,c,nr,nc){const sh=this;if(typeof r==='string')return dummy;nr=nr||1;nc=nc||1;return {
+    getValues(){const out=[];for(let i=0;i<nr;i++){const row=[];for(let j=0;j<nc;j++){const R=sh.rows[r-1+i]||[];row.push(R[c-1+j]===undefined?'':R[c-1+j]);}out.push(row);}return out;},
+    getValue(){return this.getValues()[0][0]},
+    setValues(v){v.forEach((row,i)=>{sh.rows[r-1+i]=sh.rows[r-1+i]||[];row.forEach((x,j)=>sh.rows[r-1+i][c-1+j]=x);});return this;},
+    setValue(x){sh.rows[r-1]=sh.rows[r-1]||[];sh.rows[r-1][c-1]=x;return this;},
+    setDataValidation(v){sh.validations[r+','+c]=v;return this;},getDataValidation(){return sh.validations[r+','+c]||null;},
+    setNumberFormat(){return this},setBackground(){return this}}},
+  appendRow(x){this.rows.push(x)},clear(){},setFrozenRows(){},setColumnWidths(){}};}
+const dummy=new Proxy({},{get:()=>()=>dummy});
+const HEAD=['Référence','Créée le','Nom','Prénom','E-mail','Téléphone','Nb personnes','Nb PMR','Places fixes','Emplacements PMR','Montant EUR','Mode','Statut','Expiration','Checkout SumUp ID','Checkout SumUp URL','Code transaction','Payé le','E-mail paiement','Dernière vérification','Remarque'];
+const sheets={RESERVATIONS:mkSheet('RESERVATIONS',[HEAD]),CONFIGURATION:mkSheet('CONFIGURATION',[['Paramètre','Valeur'],['Spectacle','Conférence de Simon Gronowski'],['Date',"06/01/2027"],['Heure','18h30'],['Lieu','Salle du Centre'],['Prix par personne',8],['Banque','BE09'],['Bénéficiaire','X'],['Sièges fixes',290],['Emplacements fauteuil PMR',2],['Compte SumUp','…'],['Statut de réservation','OUVERT']]),JOURNAL:mkSheet('JOURNAL',[['h']]),ADMINISTRATION:mkSheet('ADMINISTRATION',[])};
+const ss={getSheetByName:n=>sheets[n]||null,insertSheet:n=>(sheets[n]=mkSheet(n,[])),getId:()=>'id',getName:()=>'Billetterie',getSpreadsheetTimeZone:()=>'Europe/Brussels',getSpreadsheetLocale:()=>'fr_BE'};
+// ---------- faux Stripe
+const stripe={sessions:{},calls:[]};let n=0;
+function fetchMock(url,opt){stripe.calls.push({url,method:opt.method,payload:opt.payload,headers:opt.headers});
+  const m=url.match(/api\.stripe\.com\/v1\/(.*)$/);const path=m[1];let body,code=200;
+  if(opt.method==='post'&&path==='checkout/sessions'){const p=Object.fromEntries(opt.payload.split('&').map(kv=>kv.split('=').map(decodeURIComponent)));
+    const id='cs_test_'+(++n);body={id,url:'https://checkout.stripe.com/c/pay/'+id,status:'open',payment_status:'unpaid',client_reference_id:p.client_reference_id,currency:'eur',amount_total:Number(p['line_items[0][price_data][unit_amount]'])*Number(p['line_items[0][quantity]']),payment_intent:null,_p:p};stripe.sessions[id]=body;}
+  else if(/\/expire$/.test(path)){const id=path.split('/')[2];const s=stripe.sessions[id];if(s.status==='open'){s.status='expired';}body=s;}
+  else if(path.startsWith('checkout/sessions/')){body=stripe.sessions[path.split('/')[2]];if(!body){code=404;body={error:{message:'No such session'}};}}
+  else if(path.startsWith('checkout/sessions?')){body={data:[]};}
+  return {getResponseCode:()=>code,getContentText:()=>JSON.stringify(body)};}
+const mails=[],props={STRIPE_SECRET_KEY:'sk_test_123',SFX_SHEET_ID:''};const cache={};
+const ctx={console,Logger:{log(){}},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v})},
+  SpreadsheetApp:{openById:()=>ss,getActiveSpreadsheet:()=>ss,flush(){},getUi(){throw Error('no ui')},newDataValidation:()=>({requireCheckbox(){return this},build(){return {checkbox:true}}})},
+  LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
+  CacheService:{getScriptCache:()=>({get:k=>cache[k]||null,put:(k,v)=>cache[k]=v,remove:k=>delete cache[k]})},
+  Utilities:{getUuid:()=>require('crypto').randomUUID(),formatDate:(d,tz,f)=>f==='dd/MM/yyyy'?d.toISOString().slice(8,10)+'/'+d.toISOString().slice(5,7)+'/'+d.toISOString().slice(0,4):d.toISOString(),newBlob:()=>({}),base64Decode:()=>[]},
+  UrlFetchApp:{fetch:fetchMock},MailApp:{sendEmail:m=>mails.push(m)},Session:{getActiveUser:()=>({getEmail:()=>'anthony.cipolla@sfx1.org'})},
+  ScriptApp:{getProjectTriggers:()=>[],newTrigger:()=>({timeBased:()=>({everyMinutes:()=>({create(){}})})}),deleteTrigger(){}},
+  ContentService:{createTextOutput:t=>({setMimeType(){return t}}),MimeType:{JSON:'json'}},HtmlService:{}};
+vm.createContext(ctx);vm.runInContext(code,ctx);
+const run=s=>vm.runInContext(s,ctx);let ok=0,ko=0;
+function t(name,f){try{f();ok++;console.log('  OK  ',name);}catch(e){ko++;console.log('  ÉCHEC',name,'→',e.message);}}
+function eq(a,b,m){if(JSON.stringify(a)!==JSON.stringify(b))throw Error((m||'')+' attendu '+JSON.stringify(b)+' obtenu '+JSON.stringify(a));}
+const api=(fn,...args)=>JSON.parse(ctx.doPost({postData:{contents:JSON.stringify({fn,args})}}));
+const row=ref=>sheets.RESERVATIONS.rows.find(r=>r[0]===ref);
+const person={first:'Marie',last:'Dupont',email:'marie@example.be',phone:'0470',count:2,pmr:0};
+
+t('getConfig sans lignes de paiement : Stripe seul (défaut)',()=>{const r=api('getConfig');eq(r.ok,true);eq(r.data.payModes,{STRIPE:true,VIREMENT:false,SUR_PLACE:false});});
+t('installerMiseAJour2027 ajoute 3 cases',()=>{run('installerMiseAJour2027()');const k=sheets.CONFIGURATION.rows.map(r=>r[0]);['Paiement Stripe (carte, Bancontact)','Paiement par virement (QR code)','Paiement sur place'].forEach(x=>{if(!k.includes(x))throw Error('manque '+x)});eq(Object.keys(sheets.CONFIGURATION.validations).length,3);});
+t('relance de l’installateur : pas de doublon',()=>{run('installerMiseAJour2027()');eq(sheets.CONFIGURATION.rows.filter(r=>/^Paiement/.test(r[0])).length,3);});
+t('virement refusé quand décoché',()=>{const r=api('reserver',Object.assign({mode:'VIREMENT'},person));eq(r.ok,false);if(!/pas disponible/.test(r.error))throw Error(r.error);eq(sheets.RESERVATIONS.rows.length,1,'aucune ligne');});
+t('ancien mode SUMUP refusé',()=>{const r=api('reserver',Object.assign({mode:'SUMUP'},person));eq(r.ok,false);});
+t('fonction admin refusée par l’API',()=>{eq(api('listeAdmin').ok,false);eq(api('toString').ok,false);eq(api('constructor').ok,false);});
+let ref1;
+t('réservation Stripe : session créée, 2 places, 16 €',()=>{const r=api('reserver',Object.assign({mode:'STRIPE'},person));eq(r.ok,true,r.error);ref1=r.data.ref;
+  if(!/^https:\/\/checkout\.stripe\.com/.test(r.data.paymentUrl))throw Error('url');const s=Object.values(stripe.sessions)[0];
+  eq(s._p.client_reference_id,ref1);eq(s.amount_total,1600);eq(s._p['line_items[0][price_data][currency]'],'eur');
+  if(!s._p.success_url.startsWith('https://salleducentre.sfx1.org/reservation/?ref='+ref1+'&paiement=ok'))throw Error(s._p.success_url);
+  const exp=Number(s._p.expires_at)-Date.now()/1000;if(exp<44*60||exp>46*60)throw Error('expires_at '+exp);
+  const call=stripe.calls.find(c=>c.method==='post');eq(call.headers['Idempotency-Key'],'sfx1-'+ref1);
+  const R=row(ref1);eq(R[11],'STRIPE');eq(R[12],'ATTENTE_STRIPE');eq(R[14],s.id);eq(R[8].split(',').length,2);});
+t('e-mail de réservation avec lien Stripe',()=>{const m=mails[mails.length-1];if(!/Stripe/.test(m.htmlBody)||!/checkout\.stripe\.com/.test(m.body))throw Error('mail');});
+t('getConfig : places décomptées (cache vidé)',()=>{eq(api('getConfig').data.remaining,280);});
+t('verifierPaiement avant paiement : toujours en attente',()=>{const r=api('verifierPaiement',{ref:ref1});eq(r.data.status,'ATTENTE_STRIPE');eq(Object.keys(r.data).sort(),['mode','ref','status']);});
+t('verifierPaiement après paiement : PAYE + e-mail confirmé',()=>{const s=Object.values(stripe.sessions)[0];s.status='complete';s.payment_status='paid';s.payment_intent='pi_1';
+  delete cache['SFX_VERIF_'+ref1];const r=api('verifierPaiement',{ref:ref1});eq(r.data.status,'PAYE');const R=row(ref1);eq(R[16],'pi_1');eq(R[18],'ENVOYE');if(!/confirmées/.test(mails[mails.length-1].subject))throw Error('mail');});
+t('montant falsifié chez Stripe : pas validé',()=>{const r=api('reserver',Object.assign({mode:'STRIPE'},person));const s=stripe.sessions[row(r.data.ref)[14]];s.status='complete';s.payment_status='paid';s.amount_total=100;
+  const v=api('verifierPaiement',{ref:r.data.ref});if(v.data.status==='PAYE')throw Error('validé à tort');});
+let ref3;
+t('délai dépassé : session Stripe fermée puis EXPIRE (places libérées)',()=>{const r=api('reserver',Object.assign({mode:'STRIPE'},person));ref3=r.data.ref;const R=row(ref3);R[13]=new Date(Date.now()-60000);
+  run('sync_()');eq(row(ref3)[12],'EXPIRE');eq(stripe.sessions[R[14]].status,'expired');if(!stripe.calls.some(c=>/\/expire$/.test(c.url)))throw Error('expire non appelé');});
+t('paiement tardif après expiration → A_VERIFIER',()=>{const s=stripe.sessions[row(ref3)[14]];s.status='complete';s.payment_status='paid';s.payment_intent='pi_late';run('sync_()');eq(row(ref3)[12],'A_VERIFIER');if(!/PAIEMENT TARDIF Stripe/.test(row(ref3)[20]))throw Error(row(ref3)[20]);});
+t('validation manuelle d’un paiement Stripe tardif',()=>{const m=run(`validerPaiementManuel('${ref3}')`);eq(row(ref3)[12],'PAYE');});
+let ref4;
+t('cocher « sur place » : proposé et réservable sans délai',()=>{const k=sheets.CONFIGURATION.rows.findIndex(r=>r[0]==='Paiement sur place');sheets.CONFIGURATION.rows[k][1]=true;delete cache.SFX_PUBLIC_STATE_V2;
+  eq(api('getConfig').data.payModes.SUR_PLACE,true);const r=api('reserver',Object.assign({mode:'SUR_PLACE'},person));eq(r.ok,true,r.error);ref4=r.data.ref;eq(r.data.deadline,'');eq(row(ref4)[12],'A_PAYER_SUR_PLACE');
+  if(!/paiement sur place/.test(mails[mails.length-1].subject))throw Error('sujet');});
+t('sur place : jamais expiré par la synchronisation',()=>{run('sync_()');eq(row(ref4)[12],'A_PAYER_SUR_PLACE');});
+t('sur place : validé à l’entrée → PAYE + e-mail',()=>{const m=run(`validerPaiementManuel('${ref4}')`);if(!/sur place validé/.test(m))throw Error(m);eq(row(ref4)[12],'PAYE');eq(row(ref4)[18],'ENVOYE');});
+t('libération d’une réservation sur place',()=>{const r=api('reserver',Object.assign({mode:'SUR_PLACE'},person));run(`libererReservation('${r.data.ref}')`);eq(row(r.data.ref)[12],'ANNULE');});
+t('libération Stripe avant 45 min : refusée',()=>{const r=api('reserver',Object.assign({mode:'STRIPE'},person));let err='';try{run(`libererReservation('${r.data.ref}')`);}catch(e){err=e.message;}if(!/encore possible/.test(err))throw Error(err||'acceptée');});
+t('Stripe décoché : plus proposé',()=>{const k=sheets.CONFIGURATION.rows.findIndex(r=>/^Paiement Stripe/.test(r[0]));sheets.CONFIGURATION.rows[k][1]=false;delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.payModes.STRIPE,false);eq(api('reserver',Object.assign({mode:'STRIPE'},person)).ok,false);});
+t('clé Stripe absente : Stripe non proposé',()=>{const k=sheets.CONFIGURATION.rows.findIndex(r=>/^Paiement Stripe/.test(r[0]));sheets.CONFIGURATION.rows[k][1]=true;delete props.STRIPE_SECRET_KEY;delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.payModes.STRIPE,false);props.STRIPE_SECRET_KEY='sk_test_123';});
+t('consulterReservation : lien Stripe tant qu’en attente',()=>{delete cache.SFX_PUBLIC_STATE_V2;const r=api('reserver',Object.assign({mode:'STRIPE'},person));const c=api('consulterReservation',{ref:r.data.ref,email:'marie@example.be'});if(!/checkout\.stripe/.test(c.data.paymentUrl))throw Error('url');});
+t('verifierInstallation s’exécute',()=>{const out=run('verifierInstallation()');if(!/STRIPE_SECRET_KEY présente \(mode TEST/.test(out))throw Error(out);});
+console.log(`\n${ok} réussi(s), ${ko} échec(s)`);process.exit(ko?1:0);
