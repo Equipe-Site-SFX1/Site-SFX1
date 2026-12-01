@@ -54,7 +54,7 @@ function nomPaiement_(mode){return mode==='STRIPE'?'Stripe':mode==='SUMUP'?'SumU
 function oui_(v){if(v===true)return true;const t=String(v==null?'':v).trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');return ['OUI','TRUE','VRAI','1','X','ACTIF','ACTIVE','ON'].indexOf(t)>=0;}
 function admin_(){const email=(Session.getActiveUser().getEmail()||'').trim().toLowerCase();if(!SFX.ADMINS.includes(email))throw Error('Accès administrateur refusé : '+(email||'identité indisponible'));}
 // Les éléments de menu appellent uniquement des fonctions publiques (sans « _ » final), protégées par admin_.
-function onOpen(){SpreadsheetApp.getUi().createMenu('Billetterie SFX1').addItem('Ouvrir le panneau de paiements','ouvrirAdministration').addItem('Vente : OUVRIR','ouvrirVente').addItem('Vente : pas encore ouverte','venteBientot').addItem('Vente : TERMINÉE','terminerVente').addSeparator().addItem('Synchroniser les paiements en ligne','synchroniserMaintenant').addItem('Tester la connexion Stripe','testerConnexionStripe').addItem('Rafraîchir le plan de salle admin','rafraichirPlanAdmin').addItem('Actualiser le tableau de bord','actualiserTableauDeBord').addSeparator().addItem('Vérifier l’installation (lecture seule)','verifierInstallation').addToUi();}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Billetterie SFX1').addItem('Ouvrir le panneau de paiements','ouvrirAdministration').addItem('Vente : OUVRIR','ouvrirVente').addItem('Vente : pas encore ouverte','venteBientot').addItem('Vente : TERMINÉE','terminerVente').addSeparator().addItem('Synchroniser les paiements en ligne','synchroniserMaintenant').addItem('Tester la connexion Stripe','testerConnexionStripe').addItem('Rafraîchir le plan de salle admin','rafraichirPlanAdmin').addItem('Lien de partage du plan (organisateur)','lienPartagePlan').addItem('Changer le lien de partage du plan','changerLienPartagePlan').addItem('Actualiser le tableau de bord','actualiserTableauDeBord').addSeparator().addItem('Vérifier l’installation (lecture seule)','verifierInstallation').addToUi();}
 function configDefaults_(){return [
     ['Paramètre','Valeur'],['Spectacle',SFX.SHOW],['Date',"'"+SFX.DATE],['Heure',"'"+SFX.TIME],['Lieu',SFX.LOCATION],['Prix par personne',SFX.PRICE],['Banque',SFX.IBAN],['Bénéficiaire',SFX.BENEFICIARY],['Sièges fixes',290],['Emplacements fauteuil PMR',2],['Statut de réservation','OUVERT']].concat(PAY_ROWS.map(p=>[p[0],p[2]]));}
 /** Ajoute dans CONFIGURATION les cases à cocher des moyens de paiement qui manquent (sans toucher aux autres lignes). */
@@ -810,6 +810,28 @@ function ouvrirAdministration(){
 }
 
 // Fonction appelée depuis Index.html (API publique sans données personnelles).
+/* ---------------------------------------------------------------- PLAN PARTAGÉ (lecture seule)
+ * Page salleducentre.sfx1.org/plan/#CLÉ : remplissage de la salle en direct pour l'organisateur, SANS aucun nom.
+ * La clé (propriété PLAN_PARTAGE_CLE) se crée et se change depuis le menu Billetterie SFX1 ;
+ * changer la clé rend l'ancien lien inutilisable. */
+const PLAN_URL='https://salleducentre.sfx1.org/plan/#';
+function planPartage(v){
+  const cle=String(v&&v.cle||'').trim(),bonne=props_().getProperty('PLAN_PARTAGE_CLE');
+  if(!bonne||cle.length<20||cle!==bonne)throw Error('Lien de partage invalide ou expiré. Demandez un nouveau lien à l’école.');
+  const cache=CacheService.getScriptCache(),key='SFX_PLAN_PARTAGE';
+  try{const saved=cache.get(key);if(saved)return JSON.parse(saved);}catch(e){}
+  const c=config_(),rows=data_(),busy=booked_(rows),lib=accLiberes_(busy,c.debut),etat={};
+  rows.forEach(r=>{const st=String(r[C.STATUS]);if(!ACTIVE.includes(st))return;const k=st===STATUS.PAID?'paye':st===STATUS.GUEST?'invite':'attente';
+    seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(x=>{etat[x]=k;});});
+  const compte={paye:0,attente:0,invite:0,libre:0};
+  const rangs=HALL_ROWS.map(L=>({r:L,s:SEAT_ROWS.filter(x=>x[1]===L).map(x=>{const l=L+x[2];let k=etat[l]||(isAcc_(x[0])&&!lib.has(l)?'pmr':'libre');if(k!=='pmr')compte[k]++;return [x[2],k];})}));
+  const out={titre:c.title,date:c.date,heure:c.time,vente:c.sale,rangs,pmr:['PMR1','PMR2'].map(x=>[x,etat[x]||'libre']),compte,maj:Utilities.formatDate(new Date(),'Europe/Brussels','dd/MM/yyyy HH:mm')};
+  try{cache.put(key,JSON.stringify(out),30);}catch(e){}
+  return out;
+}
+function lienPartagePlan(){admin_();let k=props_().getProperty('PLAN_PARTAGE_CLE');if(!k){k=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'').slice(0,8);props_().setProperty('PLAN_PARTAGE_CLE',k);}
+  notifier_('Lien du plan de salle en direct (lecture seule, sans aucun nom) :\n\n'+PLAN_URL+k+'\n\nÀ copier et envoyer à l’organisateur. Pour couper l’accès : menu Billetterie SFX1 > Changer le lien de partage du plan.');return PLAN_URL+k;}
+function changerLienPartagePlan(){admin_();props_().deleteProperty('PLAN_PARTAGE_CLE');try{CacheService.getScriptCache().remove('SFX_PLAN_PARTAGE');}catch(e){}return lienPartagePlan();}
 function getConfig(){
   // Mise en cache brève : réduit les lectures Sheets lors de pics de trafic.
   // Une réservation relit toujours les données réelles sous verrou.

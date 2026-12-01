@@ -2,14 +2,16 @@
  * Point d'entrée pour la page de réservation hébergée sur salleducentre.sfx1.org/reservation/
  * (la page Apps Script ne s'ouvre pas sur de nombreux téléphones).
  * Seules les fonctions utilisées par la page publique sont autorisées ; elles ne renvoient
- * aucune donnée personnelle (consulterReservation exige la référence ET l'e-mail).
+ * aucune donnée personnelle (consulterReservation exige la référence ET l'e-mail ;
+ * planPartage exige la clé secrète du lien de partage et ne renvoie aucun nom).
  */
 function doPost(e) {
   var AUTORISEES = {
     getConfig: getConfig,
     reserver: reserver,
     consulterReservation: consulterReservation,
-    verifierPaiement: verifierPaiement
+    verifierPaiement: verifierPaiement,
+    planPartage: planPartage
   };
   var sortie;
   try {

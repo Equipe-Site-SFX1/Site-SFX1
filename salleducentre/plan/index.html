@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <!-- Plan de salle en direct, en lecture seule, pour l'organisateur d'un événement.
+       Accès par lien secret : https://salleducentre.sfx1.org/plan/#CLÉ (clé créée depuis le menu
+       « Billetterie SFX1 > Lien de partage du plan »). Aucun nom n'est transmis (fonction planPartage). -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Plan de salle · Salle du Centre</title>
+  <style>
+    :root{--wine:#a50e2e;--wine-dark:#7c0d29;--ink:#241f24;--muted:#6b5f66;--bg:#f7f3f5;--card:#fff;
+      --libre:#dcfce7;--libre-t:#166534;--paye:#fca5a5;--paye-t:#7f1d1d;--attente:#fed7aa;--attente-t:#7c2d12;--invite:#fde68a;--invite-t:#713f12;--pmr:#e9d5ff;--pmr-t:#6b21a8}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+    header{background:linear-gradient(120deg,var(--wine),var(--wine-dark));color:#fff;padding:18px 16px}
+    header small{opacity:.85;letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+    header h1{margin:4px 0 2px;font-size:22px}
+    header p{margin:0;opacity:.9}
+    main{max-width:760px;margin:18px auto;padding:0 12px}
+    .card{background:var(--card);border-radius:18px;box-shadow:0 8px 30px rgba(80,15,38,.08);padding:16px}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+    .stat{border-radius:12px;padding:10px;text-align:center}
+    .stat strong{display:block;font-size:24px}
+    .stat span{font-size:12px}
+    .stage{text-align:center;background:linear-gradient(180deg,#dbc8ce,#c9b0b8);padding:9px;border-radius:10px;font-weight:700;color:#58232f;margin-bottom:12px}
+    .rang{display:grid;grid-template-columns:20px 1fr 20px;gap:4px;align-items:center;margin-bottom:4px}
+    .lettre{text-align:center;font-weight:700;color:var(--wine);font-size:13px}
+    .sieges{display:flex;flex-wrap:nowrap;gap:3px;justify-content:center;min-width:0}
+    .s{flex:none;width:min(34px,calc((100% - 45px) / 16));height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;overflow:hidden}
+    .libre{background:var(--libre);color:var(--libre-t)}
+    .paye{background:var(--paye);color:var(--paye-t)}
+    .attente{background:var(--attente);color:var(--attente-t)}
+    .invite{background:var(--invite);color:var(--invite-t)}
+    .pmr{background:var(--pmr);color:var(--pmr-t)}
+    .pmrzone{margin:10px 0;border:1px dashed #b6c8ef;background:#f4f8ff;border-radius:12px;padding:10px;text-align:center;font-size:13px}
+    .pmrzone .slots{display:flex;justify-content:center;gap:10px;margin-top:6px}
+    .pmrzone .slot{min-width:80px;padding:8px;border-radius:10px;font-weight:700}
+    .legende{display:flex;flex-wrap:wrap;gap:10px 16px;margin:14px 0 4px;font-size:13px}
+    .legende i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+    .maj{color:var(--muted);font-size:13px;margin:8px 0 0}
+    .erreur{background:#fff1f2;border:1px solid #fecdd3;color:#881337;border-radius:12px;padding:14px}
+    button{font:inherit;font-weight:700;border:1px solid var(--wine);color:var(--wine);background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer}
+    button:focus-visible{outline:3px solid #f2b8c6;outline-offset:2px}
+    @media (max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}header h1{font-size:19px}}
+    @media print{header,button{display:none}body{background:#fff}.card{box-shadow:none}}
+  </style>
+</head>
+<body>
+  <header>
+    <small>Salle du Centre · plan en direct</small>
+    <h1 id="titre">Plan de salle</h1>
+    <p id="quand"></p>
+  </header>
+  <main>
+    <div id="contenu" class="card" aria-live="polite">Chargement…</div>
+  </main>
+<script>
+(function(){
+  var API='https://script.google.com/macros/s/AKfycbz8vac_vzQJbTTuXXeGTAdgY86k9m7qgmCF65vzBMqofon2xe1y_HP0Z7uQTvgTCC1lRQ/exec';
+  var cle=decodeURIComponent(String(location.hash||'').replace(/^#/,''));
+  var NOMS={libre:'Libre',paye:'Payé',attente:'Réservé, paiement en attente',invite:'Invités',pmr:'Accompagnant PMR (réservé)'};
+  var box=document.getElementById('contenu');
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function erreur(m){box.innerHTML='<div class="erreur">'+esc(m)+'</div>';}
+  function stat(k,n,txt){return '<div class="stat '+k+'"><strong>'+n+'</strong><span>'+txt+'</span></div>';}
+  function afficher(d){
+    document.getElementById('titre').textContent=d.titre||'Plan de salle';
+    document.getElementById('quand').textContent=[d.date,d.heure].filter(Boolean).join(' · ');
+    document.title='Plan · '+(d.titre||'Salle du Centre');
+    var c=d.compte||{};
+    var h='<div class="stats">'+stat('paye',c.paye||0,'payées')+stat('attente',c.attente||0,'en attente')+stat('invite',c.invite||0,'invités')+stat('libre',c.libre||0,'libres')+'</div>';
+    h+='<div class="stage">SCÈNE</div>';
+    (d.rangs||[]).forEach(function(r){
+      h+='<div class="rang"><div class="lettre">'+esc(r.r)+'</div><div class="sieges">';
+      r.s.forEach(function(x){h+='<div class="s '+esc(x[1])+'" title="'+esc(r.r+x[0]+' · '+(NOMS[x[1]]||x[1]))+'">'+esc(x[0])+'</div>';});
+      h+='</div><div class="lettre">'+esc(r.r)+'</div></div>';
+      if(r.r==='J'){h+='<div class="pmrzone"><strong>Emplacements fauteuil (PMR)</strong><div class="slots">'+(d.pmr||[]).map(function(p){var k=p[1]==='libre'?'libre':p[1];return '<div class="slot '+esc(k)+'" title="'+esc(p[0]+' · '+(NOMS[k]||k))+'">'+esc(p[0])+'</div>';}).join('')+'</div></div>';}
+    });
+    h+='<div class="legende">'+['libre','paye','attente','invite','pmr'].map(function(k){return '<span><i class="'+k+'"></i>'+NOMS[k]+'</span>';}).join('')+'</div>';
+    h+='<p class="maj">Mis à jour le '+esc(d.maj||'')+' · actualisation automatique chaque minute. <button type="button" id="maj">Actualiser</button></p>';
+    box.innerHTML=h;
+    document.getElementById('maj').onclick=charger;
+  }
+  function charger(){
+    if(cle.length<20){erreur('Lien incomplet : utilisez le lien complet envoyé par l’école.');return;}
+    fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'planPartage',args:[{cle:cle}]})})
+      .then(function(r){if(!r.ok)throw new Error('Le serveur ne répond pas ('+r.status+').');return r.json();})
+      .then(function(j){if(!j||!j.ok)throw new Error((j&&j.error)||'Erreur.');afficher(j.data);})
+      .catch(function(e){erreur(e&&e.message?e.message:'Connexion impossible.');});
+  }
+  charger();setInterval(function(){if(!document.hidden)charger();},60000);
+})();
+</script>
+</body>
+</html>

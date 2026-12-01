@@ -100,4 +100,8 @@ t('places non côte à côte : confirmation demandée, rien n’est réservé',(
   if(!/C1-C2 et D1/.test(r.data.message))throw Error(r.data.message);eq(sheets.RESERVATIONS.rows.length,avant+1,'aucune réservation créée');
   const r2=api('reserver',Object.assign({},person,{count:3,mode:'STRIPE',accepterSepare:true}));eq(r2.ok,true,r2.error);eq(r2.data.seats.sort(),['C1','C2','D1']);
   sheets.RESERVATIONS.rows=sheets.RESERVATIONS.rows.filter(x=>x[0]!=='SFX-PLEIN000'&&x[0]!==r2.data.ref);delete cache.SFX_PUBLIC_STATE_V2;});
+t('plan partagé : clé obligatoire, aucun nom renvoyé',()=>{eq(api('planPartage',{cle:'x'}).ok,false);props.PLAN_PARTAGE_CLE='abcdefabcdefabcdefabcdefabcdef12';
+  eq(api('planPartage',{cle:'mauvaisemauvaisemauvaise'}).ok,false);const r=api('planPartage',{cle:'abcdefabcdefabcdefabcdefabcdef12'});eq(r.ok,true,r.error);
+  const txt=JSON.stringify(r.data);if(/Dupont|Marie|example\.be/.test(txt))throw Error('donnée personnelle');eq(r.data.rangs.length,20);
+  const n=r.data.rangs.reduce((t,x)=>t+x.s.length,0);eq(n,290);if(!(r.data.compte.paye+r.data.compte.attente+r.data.compte.invite+r.data.compte.libre<=290))throw Error('compte');});
 console.log(`\n${ok} réussi(s), ${ko} échec(s)`);process.exit(ko?1:0);
