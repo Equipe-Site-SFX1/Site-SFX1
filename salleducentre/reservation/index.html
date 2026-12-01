@@ -402,7 +402,12 @@ function submitReservation(){
       setError('La réservation prend plus de temps que prévu. Ne cliquez pas une seconde fois et ne fermez pas cette page.');}
   },11000);
   function done(){clearTimeout(slowBooking);btn.dataset.busy='';btn.disabled=false;updateButtonLabel();}
-  google.script.run.withSuccessHandler(res=>{
+  function envoyer(){google.script.run.withSuccessHandler(res=>{
+    // Plus assez de places côte à côte : le visiteur accepte (ou non) les places proposées avant tout paiement.
+    if(res&&res.confirmation){
+      if(window.confirm(String(res.message||'Vos places ne seront pas toutes côte à côte. Les accepter ?'))){payload.accepterSepare=true;envoyer();return;}
+      done();if(confirmationWindow&&!confirmationWindow.closed){try{confirmationWindow.close()}catch(err){}}
+      setError('Réservation annulée : aucune place n’a été bloquée. Vous pouvez réserver moins de places ou choisir un autre événement.');return;}
     done();setError('');
     if(!res||!res.ref){if(confirmationWindow&&!confirmationWindow.closed){try{confirmationWindow.close()}catch(err){}}
       setError('Réponse inattendue du serveur. Vérifiez votre boîte e-mail avant de réessayer, une réservation a pu être enregistrée.');loadConfig();return;}
@@ -414,7 +419,8 @@ function submitReservation(){
     done();
     if(confirmationWindow&&!confirmationWindow.closed){try{confirmationWindow.close()}catch(err){}}
     setError(e&&e.message?e.message:'Erreur lors de la réservation.');
-  }).reserver(payload);
+  }).reserver(payload);}
+  envoyer();
 }
 function seatChips(list,cls=''){return (list||[]).map(x=>`<span class="chip ${cls}">${esc(x)}</span>`).join('')}
 // QR SEPA EPC généré localement, sans transmettre les coordonnées de paiement à un tiers.

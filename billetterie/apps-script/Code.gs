@@ -86,77 +86,143 @@ function data_(){const sh=sheet_(SFX.SHEET),last=sh.getLastRow(),n=SFX.HEADERS.l
   const w=Math.min(n,sh.getMaxColumns());return sh.getRange(2,1,last-1,w).getValues().map(r=>{while(r.length<n)r.push('');return r;});}
 function same_(a,b){return String(a).toLowerCase().trim()===String(b).toLowerCase().trim();}
 function booked_(rows){const seats=new Set(),pmr=new Set();rows.forEach(r=>{if(ACTIVE.includes(String(r[C.STATUS]))){String(r[C.SEATS]||'').split(',').forEach(x=>{if(x.trim())seats.add(x.trim());});String(r[C.PMRSLOTS]||'').split(',').forEach(x=>{if(x.trim())pmr.add(x.trim());});}});return {seats,pmr};}
-function candidates_(reserved){return SEAT_ROWS.filter(x=>!ACC_LEFT.includes(x[0])&&!ACC_RIGHT.includes(x[0])&&!reserved.has(x[1]+x[2]));}
-function adjacentScore_(chosen, all, number){const ids=chosen.map(x=>x[2]).sort((a,b)=>a-b);let gaps=0;for(let j=1;j<ids.length;j++)gaps+=Math.max(0,ids[j]-ids[j-1]-1);const singles=all.filter(x=>!ids.includes(x[2])).length===1?100:0;return gaps*20+singles+Math.abs((ids[0]+ids[ids.length-1])/2-number/2);}
-/** Attribution automatique des places (version du 26/11/2026).
- * 1. Zones remplies dans l'ordre : C–J, puis K–T, puis A–B. On ne passe à la zone suivante
- *    que si le groupe ne peut plus être assis côte à côte dans la zone en cours.
+/* ---------------------------------------------------------------- PLACEMENT AUTOMATIQUE (version du 02/12/2026)
+ * 1. Zones remplies dans l'ordre : C–J, puis K–L, puis A, B et M–T ensemble.
+ *    Zones 1 et 2 : à coût égal, la rangée la plus proche de la scène, puis le bloc le plus central.
+ *    Zone 3 : à coût égal, le bloc le plus central, puis la rangée la plus proche de la scène.
+ *    On ne passe à la zone suivante que si le groupe ne tient plus côte à côte dans la zone en cours.
  * 2. Dans une zone, chaque emplacement possible reçoit un coût ; le moins coûteux est choisi :
- *    - créer un siège isolé (1 siège libre coincé) coûte cher ; combler exactement un trou est favorisé ;
- *    - tant que la zone est remplie à moins de SPACING_UNTIL, coller un autre groupe est pénalisé
- *      (un siège ou plus est laissé libre entre groupes, jamais bloqué) ;
- *    - au-delà, les groupes sont serrés pour ne pas laisser de trous ;
- *    - à coût égal : rangée la plus à l'avant de la zone, puis bloc le plus central.
- * 3. Si aucune rangée de la salle n'a n sièges qui se suivent : même rangée avec le moins de trous,
- *    puis, en dernier recours, plusieurs rangées.
+ *    - laisser un siège libre isolé au milieu d'une rangée coûte cher ; en bout de rangée, peu ;
+ *    - combler exactement un trou est favorisé ;
+ *    - zones 1 et 2 : tant que la zone est remplie à moins de SPACING_UNTIL, coller un autre groupe est pénalisé ;
+ * 3. Si aucune rangée de la salle n'a n sièges qui se suivent, le groupe est réparti
+ *    DEVANT / DERRIÈRE (2 rangées qui se suivent, sièges l'un derrière l'autre), puis sur la même rangée
+ *    avec un petit écart, puis sur 3 rangées qui se suivent, et en dernier recours en le moins de morceaux possible.
+ *    Le visiteur est prévenu avant le paiement (reserver renvoie confirmation:true).
+ * 4. Sièges accompagnants PMR (J1–J4, J12–J15) : réservés aux demandes PMR, puis remis en vente :
+ *    72 h avant le spectacle si aucun emplacement PMR n'est réservé (J1–J4) ; 24 h avant, tous ceux qui sont libres.
+ *    Les emplacements fauteuil restent réservables jusqu'au bout (accompagnants placés au plus près).
  */
-const ZONES=['CDEFGHIJ','KLMNOPQRST','AB'],SPACING_UNTIL=0.6;
-function allocateOrdinary_(n,reserved){
+const ZONES=['CDEFGHIJ','KL','ABMNOPQRST'],ZONE_CENTRE=[false,false,true],SPACING_UNTIL=0.6;
+const HALL_ROWS=(function(){const o=[];SEAT_ROWS.forEach(x=>{if(o.indexOf(x[1])<0)o.push(x[1]);});return o;})();
+const ROW_SIZE=(function(){const o={};SEAT_ROWS.forEach(x=>{o[x[1]]=(o[x[1]]||0)+1;});return o;})();
+function isAcc_(id){return ACC_LEFT.includes(id)||ACC_RIGHT.includes(id);}
+function accLabels_(){return ACC_LEFT.concat(ACC_RIGHT).map(labelById_);}
+/** Sièges accompagnants remis en vente au public (étiquettes), selon l'heure du spectacle et les emplacements PMR réservés. */
+function accLiberes_(busy,debut,now){
+  const out=new Set();if(!(debut instanceof Date)||isNaN(debut.getTime()))return out;
+  const h=(debut.getTime()-(now||new Date()).getTime())/3600000;
+  if(h<=24)accLabels_().forEach(l=>out.add(l));
+  else if(h<=72&&!busy.pmr.size)ACC_LEFT.map(labelById_).forEach(l=>out.add(l));
+  return out;
+}
+function candidates_(reserved,liberes){liberes=liberes||new Set();return SEAT_ROWS.filter(x=>(!isAcc_(x[0])||liberes.has(x[1]+x[2]))&&!reserved.has(x[1]+x[2]));}
+/** Nombre de places proposées au public (hors emplacements fauteuil). */
+function placesLibres_(busy,liberes){return candidates_(busy.seats,liberes).length;}
+function posCentre_(L,num){return num-(ROW_SIZE[L]+1)/2;}
+/** Le placement retenu est-il « côte à côte » (une seule rangée, sans trou) ? */
+function estCoteACote_(labels){if(labels.length<2)return true;const rows=new Set(labels.map(x=>x.charAt(0)));if(rows.size>1)return false;
+  const n=labels.map(x=>Number(x.slice(1))).sort((a,b)=>a-b);return n[n.length-1]-n[0]===n.length-1;}
+/** « D3-D4 et E3 » : description lisible d'un placement. */
+function decrirePlaces_(labels){const by={};labels.forEach(l=>{(by[l.charAt(0)]=by[l.charAt(0)]||[]).push(Number(l.slice(1)));});
+  const parts=[];HALL_ROWS.forEach(L=>{if(!by[L])return;const a=by[L].sort((x,y)=>x-y);let i=0;while(i<a.length){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;parts.push(i===j?L+a[i]:L+a[i]+'-'+L+a[j]);i=j+1;}});
+  return parts.length>1?parts.slice(0,-1).join(', ')+' et '+parts[parts.length-1]:parts.join('');}
+function allocateOrdinary_(n,reserved,liberes){
   if(n===0)return [];
-  const free={},size={};
-  candidates_(reserved).forEach(s=>{(free[s[1]]=free[s[1]]||[]).push(s);});
-  SEAT_ROWS.forEach(s=>{size[s[1]]=(size[s[1]]||0)+1;});
+  const free={};
+  candidates_(reserved,liberes).forEach(s=>{(free[s[1]]=free[s[1]]||[]).push(s);});
   Object.keys(free).forEach(L=>free[L].sort((a,b)=>a[2]-b[2]));
-  const taken=(L,num)=>reserved.has(L+num); // siège occupé par un groupe (accompagnants PMR inclus s'ils sont réservés)
-  for(const zone of ZONES){
-    const letters=zone.split('');
-    const cap=letters.reduce((t,L)=>t+SEAT_ROWS.filter(s=>s[1]===L&&!ACC_LEFT.includes(s[0])&&!ACC_RIGHT.includes(s[0])).length,0);
+  const total=Object.keys(free).reduce((t,L)=>t+free[L].length,0);
+  if(total<n)throw Error('Plus assez de sièges disponibles.');
+  const taken=(L,num)=>reserved.has(L+num);
+  const runsOf=L=>{const seats=free[L]||[],out=[];for(let i=0;i<seats.length;){let j=i;while(j+1<seats.length&&seats[j+1][2]===seats[j][2]+1)j++;out.push(seats.slice(i,j+1));i=j+1;}return out;};
+  // Coût des sièges laissés de part et d'autre d'un bloc pris dans une suite libre.
+  const resteCout=(L,run,a,b,spacing)=>{let c=0;const len=run.length;
+    [[a,run[0][2],taken(L,run[0][2]-1)],[b,run[len-1][2],taken(L,run[len-1][2]+1)]].forEach(([rest,edgeNum,bound])=>{
+      if(rest===1)c+=(edgeNum===1||edgeNum===ROW_SIZE[L])?8:(spacing&&bound)?20:60; // siège isolé : toléré en bout de rangée
+      if(spacing&&bound&&rest===0)c+=100;                                         // groupe collé à un autre en début de vente
+    });
+    if(a===0&&b===0)c-=30;return c;};
+  // 1. Côte à côte, zone par zone.
+  for(let z=0;z<ZONES.length;z++){
+    const letters=ZONES[z].split('');
+    const cap=letters.reduce((t,L)=>t+SEAT_ROWS.filter(s=>s[1]===L&&(!isAcc_(s[0])||(liberes&&liberes.has(s[1]+s[2])))).length,0);
     const left=letters.reduce((t,L)=>t+(free[L]||[]).length,0);
-    const spacing=cap>0&&(cap-left)/cap<SPACING_UNTIL;
+    const spacing=!ZONE_CENTRE[z]&&cap>0&&(cap-left)/cap<SPACING_UNTIL; // espacement en zones 1-2 seulement
     let best=null;
     letters.forEach((L,rank)=>{
-      const seats=free[L]||[];
-      // Découpe de la rangée en suites de sièges libres consécutifs.
-      for(let i=0;i<seats.length;){
-        let j=i;while(j+1<seats.length&&seats[j+1][2]===seats[j][2]+1)j++;
-        const run=seats.slice(i,j+1),len=run.length;i=j+1;
-        if(len<n)continue;
-        const boundL=taken(L,run[0][2]-1),boundR=taken(L,run[len-1][2]+1);
-        for(let a=0;a<=len-n;a++){
-          const b=len-n-a,block=run.slice(a,a+n);
-          let cost=rank*10+Math.abs((block[0][2]+block[n-1][2])/2-(size[L]+1)/2);
-          [[a,boundL],[b,boundR]].forEach(([rest,bound])=>{
-            if(rest===1)cost+=(spacing&&bound)?20:60;   // siège isolé (toléré comme séparation en début de vente)
-            if(spacing&&bound&&rest===0)cost+=100;     // groupe collé à un autre en début de vente
-          });
-          if(a===0&&b===0)cost-=30;                    // trou comblé exactement
-          if(!best||cost<best.cost)best={seats:block,cost};
-        }
-      }
+      runsOf(L).forEach(run=>{const len=run.length;if(len<n)return;
+        for(let a=0;a<=len-n;a++){const b=len-n-a,block=run.slice(a,a+n);
+          const centre=Math.abs((block[0][2]+block[n-1][2])/2-(ROW_SIZE[L]+1)/2);
+          let cost=ZONE_CENTRE[z]?centre+HALL_ROWS.indexOf(L)*0.02:rank*10+centre;
+          cost+=resteCout(L,run,a,b,spacing);
+          if(!best||cost<best.cost)best={seats:block,cost};}
+      });
     });
     if(best)return best.seats;
   }
-  const order=ZONES.join('').split('');
-  // Dernier recours 1 : une même rangée, avec le moins de trous possible.
-  let nearest=null;
-  order.forEach(L=>{const c=free[L]||[];for(let q=0;q+n<=c.length;q++){const sec=c.slice(q,q+n),gap=sec[n-1][2]-sec[0][2]-(n-1);if(!nearest||gap<nearest.gap)nearest={seats:sec,gap};}});
-  if(nearest)return nearest.seats;
-  // Dernier recours 2 : plusieurs rangées, dans l'ordre de priorité.
-  const result=[];
-  for(const L of order)for(const s of (free[L]||[])){result.push(s);if(result.length===n)return result;}
+  // Préférence de rangée pour les groupes répartis : zone, puis proximité de la scène (zones 1-2).
+  const zoneOf=L=>ZONES.findIndex(zn=>zn.indexOf(L)>=0);
+  const rowPref=L=>{const z=zoneOf(L);return z*25+(ZONE_CENTRE[z]?0:ZONES[z].indexOf(L)*2);};
+  // Tous les blocs libres de longueur k dans la rangée L, avec leur coût de « reste ».
+  const blocs=(L,k)=>{const out=[];runsOf(L).forEach(run=>{const len=run.length;if(len<k)return;for(let a=0;a<=len-k;a++){const blk=run.slice(a,a+k);
+    out.push({L,seats:blk,c0:posCentre_(L,blk[0][2]),c1:posCentre_(L,blk[k-1][2]),reste:resteCout(L,run,a,len-k-a,false)});}});return out;};
+  const chevauche=(p,q)=>Math.min(p.c1,q.c1)-Math.max(p.c0,q.c0)>=-0.5; // au moins un siège l'un derrière l'autre
+  const ecart=(p,q)=>Math.abs((p.c0+p.c1)/2-(q.c0+q.c1)/2);
+  const morceauCout=k=>k===1?12:0;
+  // 2. Devant / derrière : deux rangées qui se suivent.
+  let best=null;
+  for(let i=0;i+1<HALL_ROWS.length;i++){const L1=HALL_ROWS[i],L2=HALL_ROWS[i+1];
+    for(let a=1;a<n;a++){const b=n-a,B1=blocs(L1,a);if(!B1.length)continue;const B2=blocs(L2,b);
+      B1.forEach(p=>B2.forEach(q=>{if(!chevauche(p,q))return;
+        const cost=ecart(p,q)*3+Math.abs(a-b)+morceauCout(a)+morceauCout(b)+p.reste+q.reste+(rowPref(L1)+rowPref(L2))/2+Math.abs((p.c0+q.c1)/2)*0.5;
+        if(!best||cost<best.cost)best={seats:p.seats.concat(q.seats),cost};}));}}
+  if(best)return best.seats;
+  // 3. Même rangée, avec au plus 2 sièges d'écart au total.
+  const memeRangee=maxGap=>{let r=null;HALL_ROWS.forEach(L=>{const c=free[L]||[];for(let q=0;q+n<=c.length;q++){const sec=c.slice(q,q+n),gap=sec[n-1][2]-sec[0][2]-(n-1);
+    if(gap>maxGap)continue;const cost=gap*10+rowPref(L);if(!r||cost<r.cost)r={seats:sec,cost};}});return r;};
+  best=memeRangee(2);if(best)return best.seats;
+  // 4. Trois rangées qui se suivent (grands groupes).
+  if(n>=3){for(let i=0;i+2<HALL_ROWS.length;i++){const L1=HALL_ROWS[i],L2=HALL_ROWS[i+1],L3=HALL_ROWS[i+2];
+    for(let a=1;a<n-1;a++)for(let b=1;a+b<n;b++){const c=n-a-b,B1=blocs(L1,a);if(!B1.length)continue;const B2=blocs(L2,b);if(!B2.length)continue;const B3=blocs(L3,c);if(!B3.length)continue;
+      B2.forEach(q=>{const P=B1.filter(p=>chevauche(p,q)),R=B3.filter(r=>chevauche(q,r));
+        P.forEach(p=>R.forEach(r=>{const cost=(ecart(p,q)+ecart(q,r))*3+morceauCout(a)+morceauCout(b)+morceauCout(c)+p.reste+q.reste+r.reste+(rowPref(L1)+rowPref(L2)+rowPref(L3))/3;
+          if(!best||cost<best.cost)best={seats:p.seats.concat(q.seats,r.seats),cost};}));});}}
+    if(best)return best.seats;}
+  // 5. Même rangée, quel que soit l'écart.
+  best=memeRangee(99);if(best)return best.seats;
+  // 6. Dernier recours : le moins de morceaux possible (plus grandes suites libres d'abord, rangées proches).
+  const runs=[];HALL_ROWS.forEach(L=>runsOf(L).forEach(r=>runs.push({L,r})));
+  runs.sort((x,y)=>y.r.length-x.r.length||rowPref(x.L)-rowPref(y.L));
+  const result=[];for(const x of runs){for(const s of x.r){result.push(s);if(result.length===n)return result;}}
   throw Error('Plus assez de sièges disponibles.');
 }
-function allocatePMR_(count, pmrCount, busy){const companion=count-pmrCount;if(pmrCount<1||pmrCount>2||companion<0||companion>4*pmrCount)throw Error('Pour un emplacement PMR, 4 accompagnants maximum par fauteuil.');
+/** Places des accompagnants qui ne trouvent plus de siège accompagnant libre : les plus proches de l'emplacement PMR. */
+function placesProches_(k,exclus,liberes,cote){if(k<=0)return [];
+  const ancre=cote==='PMR1'?posCentre_('J',2.5):posCentre_('J',13.5),iJ=HALL_ROWS.indexOf('J');
+  return candidates_(exclus,liberes).map(s=>({s,d:Math.abs(HALL_ROWS.indexOf(s[1])-iJ)*3+Math.abs(posCentre_(s[1],s[2])-ancre)})).sort((a,b)=>a.d-b.d).slice(0,k).map(x=>x.s[1]+x.s[2]);}
+function allocatePMR_(count,pmrCount,busy,liberes){const companion=count-pmrCount;if(pmrCount<1||pmrCount>2||companion<0||companion>4*pmrCount)throw Error('Pour un emplacement PMR, 4 accompagnants maximum par fauteuil.');
   const sides=[{slot:'PMR1',ids:ACC_LEFT},{slot:'PMR2',ids:ACC_RIGHT}].filter(z=>!busy.pmr.has(z.slot));
   if(sides.length<pmrCount)throw Error('Les emplacements PMR demandés ne sont plus disponibles.');
-  let chosen=null;
-  if(pmrCount===1){chosen=sides.find(s=>s.ids.filter(x=>!busy.seats.has(labelById_(x))).length>=companion);if(!chosen)throw Error('Pas assez de places disponibles près des emplacements PMR.');
-    return {seats:chosen.ids.filter(x=>!busy.seats.has(labelById_(x))).slice(0,companion).map(labelById_),slots:[chosen.slot]};}
-  const all=sides.slice(0,2), avail=all.map(s=>s.ids.filter(x=>!busy.seats.has(labelById_(x))));if(avail[0].length+avail[1].length<companion)throw Error('Pas assez de places accompagnants PMR.');
-  let left=Math.min(Math.ceil(companion/2),avail[0].length);let right=Math.min(companion-left,avail[1].length);if(left+right<companion)left+=Math.min(companion-left-right,avail[0].length-left);return{seats:avail[0].slice(0,left).concat(avail[1].slice(0,right)).map(labelById_),slots:all.map(s=>s.slot)};
+  const libresCote=s=>s.ids.map(labelById_).filter(l=>!busy.seats.has(l));
+  const pris=new Set(busy.seats);const prendre=l=>{pris.add(l);return l;};
+  if(pmrCount===1){
+    // Côté où les accompagnants sont côte à côte (PMR1 d'abord), sinon assez de sièges, sinon celui qui en a le plus.
+    const suite=s=>{const l=libresCote(s).slice(0,companion);return l.length===companion&&estCoteACote_(l);};
+    const side=sides.find(suite)||sides.find(s=>libresCote(s).length>=companion)||sides.slice().sort((a,b)=>libresCote(b).length-libresCote(a).length)[0];
+    const seats=libresCote(side).slice(0,companion).map(prendre);
+    const reste=placesProches_(companion-seats.length,pris,liberes,side.slot);
+    if(seats.length+reste.length<companion)throw Error('Plus assez de places disponibles pour les accompagnants.');
+    return {seats:seats.concat(reste),slots:[side.slot]};}
+  const avail=sides.map(libresCote);
+  let left=Math.min(Math.ceil(companion/2),avail[0].length);let right=Math.min(companion-left,avail[1].length);if(left+right<companion)left+=Math.min(companion-left-right,avail[0].length-left);
+  const seats=avail[0].slice(0,left).concat(avail[1].slice(0,right)).map(prendre);
+  const reste=placesProches_(companion-seats.length,pris,liberes,'PMR1');
+  if(seats.length+reste.length<companion)throw Error('Plus assez de places disponibles pour les accompagnants.');
+  return{seats:seats.concat(reste),slots:sides.map(s=>s.slot)};
 }
 function labelById_(id){const s=SEAT_ROWS.find(x=>x[0]===id);return s[1]+s[2];}
-function validate_(v){const first=String(v.first||'').trim(),last=String(v.last||'').trim(),email=String(v.email||'').trim(),phone=String(v.phone||'').trim();const count=Number(v.count),pmr=Number(v.pmr||0),mode=String(v.mode||'STRIPE').toUpperCase();if(first.length<2||last.length<2||!/^\S+@\S+\.\S+$/.test(email))throw Error('Indiquez un nom, un prénom et un e-mail valide.');if(!Number.isInteger(count)||count<1||count>SFX.MAX_PEOPLE||!Number.isInteger(pmr)||pmr<0||pmr>2||pmr>count||!['STRIPE','VIREMENT','SUR_PLACE'].includes(mode))throw Error('Nombre de places ou mode de paiement invalide.');return {first,last,email,phone,count,pmr,mode};}
+function validate_(v){const first=String(v.first||'').trim(),last=String(v.last||'').trim(),email=String(v.email||'').trim(),phone=String(v.phone||'').trim();const count=Number(v.count),pmr=Number(v.pmr||0),mode=String(v.mode||'STRIPE').toUpperCase();if(first.length<2||last.length<2||!/^\S+@\S+\.\S+$/.test(email))throw Error('Indiquez un nom, un prénom et un e-mail valide.');if(!Number.isInteger(count)||count<1||count>SFX.MAX_PEOPLE||!Number.isInteger(pmr)||pmr<0||pmr>2||pmr>count||!['STRIPE','VIREMENT','SUR_PLACE'].includes(mode))throw Error('Nombre de places ou mode de paiement invalide.');return {first,last,email,phone,count,pmr,mode,accepterSepare:v.accepterSepare===true};}
 function log_(ref,action,detail){try{sheet_(SFX.LOG).appendRow([new Date(),ref,action,String(detail||'')]);}catch(e){console.warn(e);}}
 function safeText_(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 // Affichage en français sans conversion de Date en texte technique anglais.
@@ -205,8 +271,22 @@ function config_(){
     price:Number(obj['Prix par personne']||SFX.PRICE),
     open:saleState_(obj['Statut de réservation'])==='OUVERT',
     sale:saleState_(obj['Statut de réservation']),
+    debut:debutSpectacle_(obj.Date||SFX.DATE,obj.Heure||SFX.TIME),
     pay
   };
+}
+/** Date et heure du spectacle (heure de Bruxelles) ; null si illisibles. */
+function debutSpectacle_(date,heure){
+  let d,m,y,h=0,mi=0;
+  if(Object.prototype.toString.call(date)==='[object Date]'&&!isNaN(date.getTime())){const p=Utilities.formatDate(date,'Europe/Brussels','dd/MM/yyyy').split('/');d=+p[0];m=+p[1];y=+p[2];}
+  else{const t=String(date||'').trim().replace(/^'/,'');let k=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(k){d=+k[1];m=+k[2];y=+k[3];}else{k=t.match(/^(\d{4})-(\d{2})-(\d{2})/);if(!k)return null;d=+k[3];m=+k[2];y=+k[1];}}
+  if(Object.prototype.toString.call(heure)==='[object Date]'&&!isNaN(heure.getTime())){h=+Utilities.formatDate(heure,'Europe/Brussels','H');mi=+Utilities.formatDate(heure,'Europe/Brussels','m');}
+  else{const k=String(heure||'').trim().replace(/^'/,'').match(/^(\d{1,2})\s*[:hH]\s*(\d{2})?/);if(k){h=+k[1];mi=+(k[2]||0);}}
+  const utc=Date.UTC(y,m-1,d,h,mi);if(isNaN(utc))return null;
+  // Décalage de Bruxelles ce jour-là (+0100 ou +0200).
+  const off=String(Utilities.formatDate(new Date(utc),'Europe/Brussels','Z')).match(/^([+-])(\d{2})(\d{2})$/);
+  const min=off?(off[1]==='-'?-1:1)*(Number(off[2])*60+Number(off[3])):60;
+  return new Date(utc-min*60000);
 }
 /** État de la vente lu dans CONFIGURATION : OUVERT · BIENTOT (pas encore ouverte) · TERMINE · FERME (ancienne valeur « FERMÉ »). */
 function saleState_(v){const t=String(v==null||v===''?'OUVERT':v).trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
@@ -214,16 +294,19 @@ function saleState_(v){const t=String(v==null||v===''?'OUVERT':v).trim().toUpper
 const SALE_MSG={BIENTOT:'La vente des billets n’est pas encore ouverte.',TERMINE:'La vente des billets est terminée.',FERME:'Les réservations sont actuellement fermées.'};
 /** Modes réellement proposés : cochés dans CONFIGURATION (et, pour Stripe, clé présente). */
 function modesPublics_(c){return {STRIPE:!!(c.pay.STRIPE&&stripeKey_()),VIREMENT:!!c.pay.VIREMENT,SUR_PLACE:!!c.pay.SUR_PLACE};}
-function etatPublic_(){const c=config_(),b=booked_(data_()),modes=modesPublics_(c);
+function etatPublic_(){const c=config_(),b=booked_(data_()),modes=modesPublics_(c),lib=accLiberes_(b,c.debut);
   const show={title:c.title,date:c.date,time:c.time,location:c.location,price:c.price,open:c.open,sale:c.sale};
-  return{show,remaining:SEAT_ROWS.length-8-Array.from(b.seats).filter(x=>!ACC_LEFT.concat(ACC_RIGHT).map(labelById_).includes(x)).length,pmrRemaining:2-b.pmr.size,payModes:modes,onlineConfigured:modes.STRIPE};}
+  return{show,remaining:placesLibres_(b,lib),pmrRemaining:2-b.pmr.size,payModes:modes,onlineConfigured:modes.STRIPE};}
 function reserver(v){const input=validate_(v),lock=LockService.getScriptLock();
   if(!lock.tryLock(30000))throw Error('Beaucoup de réservations simultanées : patientez quelques secondes puis réessayez. Aucune place n’a été bloquée.');
   let row,ref,paymentUrl='',payload,showTitle=SFX.SHOW;
   try{const cfg=config_();showTitle=cfg.title;if(!cfg.open)throw Error(SALE_MSG[cfg.sale]||SALE_MSG.FERME);
     if(!modesPublics_(cfg)[input.mode])throw Error('Ce mode de paiement n’est pas disponible pour cet événement. Rechargez la page et choisissez un autre mode.');
-    const active=data_(),busy=booked_(active);let chosen,slots=[];
-    if(input.pmr){const p=allocatePMR_(input.count,input.pmr,busy);chosen=p.seats;slots=p.slots;}else chosen=allocateOrdinary_(input.count,busy.seats).map(x=>x[1]+x[2]);
+    const active=data_(),busy=booked_(active),lib=accLiberes_(busy,cfg.debut);let chosen,slots=[];
+    if(input.pmr){const p=allocatePMR_(input.count,input.pmr,busy,lib);chosen=p.seats;slots=p.slots;}else chosen=allocateOrdinary_(input.count,busy.seats,lib).map(x=>x[1]+x[2]);
+    // Places non côte à côte : le visiteur confirme avant que la réservation (et le paiement) soient créés.
+    if(!input.pmr&&!estCoteACote_(chosen)&&!input.accepterSepare){
+      return {confirmation:true,seats:chosen,message:'Il ne reste plus '+input.count+' places côte à côte. Vos places seraient : '+decrirePlaces_(chosen)+'. Les accepter ?'};}
     const now=new Date();ref='SFX-'+Utilities.getUuid().slice(0,8).toUpperCase();const amount=cfg.price*input.count;
     // Délai : 45 min pour payer en ligne, 5 jours pour un virement, aucun pour le paiement sur place.
     const deadline=input.mode==='STRIPE'?new Date(now.getTime()+SFX.HOLD_MIN*60000):input.mode==='VIREMENT'?new Date(now.getTime()+SFX.BANK_DAYS*86400000):'';
@@ -561,18 +644,18 @@ function libererInvites(ref,list){admin_();ref=String(ref||'').trim();
 function rafraichirAdministration_(rows){
   const ss=ss_(),sh=ss.getSheetByName(SFX.ADMIN)||ss.insertSheet(SFX.ADMIN);ensureCols_(sh,23);
   sh.getRange('A4:W40').clearContent().clearFormat();
-  rows=rows||data_();const busy=booked_(rows),W=17,guestSet=new Set();
+  rows=rows||data_();const busy=booked_(rows),W=17,guestSet=new Set();let lib=new Set();try{lib=accLiberes_(busy,config_().debut);}catch(e){}
   rows.forEach(r=>{if(String(r[C.STATUS])===STATUS.GUEST)seatList_(r[C.SEATS]).forEach(s=>guestSet.add(s));});
   const letters=[];SEAT_ROWS.forEach(x=>{if(letters.indexOf(x[1])<0)letters.push(x[1]);});
   const vals=[],bgs=[],fcs=[],fws=[];
   letters.forEach(letter=>{const v=new Array(W).fill(''),b=new Array(W).fill('#ffffff'),f=new Array(W).fill('#000000'),w=new Array(W).fill('normal');
     v[0]=letter;b[0]='#a50e2e';f[0]='#ffffff';w[0]='bold';
-    SEAT_ROWS.filter(x=>x[1]===letter).forEach(x=>{const col=x[2],acc=ACC_LEFT.includes(x[0])||ACC_RIGHT.includes(x[0]);v[col]=x[2];b[col]=guestSet.has(letter+x[2])?'#FDE68A':busy.seats.has(letter+x[2])?'#FCA5A5':acc?'#B69AD0':'#DCFCE7';});
+    SEAT_ROWS.filter(x=>x[1]===letter).forEach(x=>{const col=x[2],acc=isAcc_(x[0])&&!lib.has(x[1]+x[2]);v[col]=x[2];b[col]=guestSet.has(letter+x[2])?'#FDE68A':busy.seats.has(letter+x[2])?'#FCA5A5':acc?'#B69AD0':'#DCFCE7';});
     vals.push(v);bgs.push(b);fcs.push(f);fws.push(w);});
   const grid=sh.getRange(5,1,letters.length,W);grid.setValues(vals).setBackgrounds(bgs).setFontColors(fcs).setFontWeights(fws).setHorizontalAlignment('center');
   sh.getRange('A1').setValue('SFX1 — PLAN DE SALLE · vert = libre · rouge = réservé · jaune = invités · violet = accompagnant PMR libre · bleu = emplacement PMR libre');
   sh.getRange('A27').setValue('PMR1').setBackground(busy.pmr.has('PMR1')?'#FCA5A5':'#BFDBFE');sh.getRange('B27').setValue('PMR2').setBackground(busy.pmr.has('PMR2')?'#FCA5A5':'#BFDBFE');
-  sh.getRange('A29').setValue('Accompagnants PMR : J1–J4 et J12–J15 (réservés aux demandes PMR).');
+  sh.getRange('A29').setValue('Accompagnants PMR : J1–J4 et J12–J15 (réservés aux demandes PMR ; remis en vente 72 h avant si aucun PMR, tous 24 h avant).');
   sh.getRange('A30').setValue('Mis à jour le '+dateTxt_(new Date()));
   sh.getRange('A31').setValue('Pour valider un virement ou un paiement sur place : menu Billetterie SFX1 > Ouvrir le panneau de paiements.');
 }
@@ -667,12 +750,12 @@ function tableauDeBord_(rows){
 
 function seatMap_(rows){
   rows=rows||data_();
-  const busy=booked_(rows),guest={};
+  const busy=booked_(rows),guest={};let lib=new Set();try{lib=accLiberes_(busy,config_().debut);}catch(e){}
   rows.forEach(r=>{if(String(r[C.STATUS])===STATUS.GUEST)seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(s=>{guest[s]={ref:String(r[C.REF]),name:String(r[C.LAST])};});});
   const byRow={};
   SEAT_ROWS.forEach(x=>{
     const label=x[1]+x[2];
-    const reservedForPMR = ACC_LEFT.includes(x[0]) || ACC_RIGHT.includes(x[0]);
+    const reservedForPMR = isAcc_(x[0]) && !lib.has(label);
     const occupied = busy.seats.has(label);
     if(!byRow[x[1]])byRow[x[1]]=[];byRow[x[1]].push({
       id:x[0], row:x[1], number:x[2], label,

@@ -82,4 +82,22 @@ t('Stripe décoché : plus proposé',()=>{const k=sheets.CONFIGURATION.rows.find
 t('clé Stripe absente : Stripe non proposé',()=>{const k=sheets.CONFIGURATION.rows.findIndex(r=>/^Paiement Stripe/.test(r[0]));sheets.CONFIGURATION.rows[k][1]=true;delete props.STRIPE_SECRET_KEY;delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.payModes.STRIPE,false);props.STRIPE_SECRET_KEY='sk_test_123';});
 t('consulterReservation : lien Stripe tant qu’en attente',()=>{delete cache.SFX_PUBLIC_STATE_V2;const r=api('reserver',Object.assign({mode:'STRIPE'},person));const c=api('consulterReservation',{ref:r.data.ref,email:'marie@example.be'});if(!/checkout\.stripe/.test(c.data.paymentUrl))throw Error('url');});
 t('verifierInstallation s’exécute',()=>{const out=run('verifierInstallation()');if(!/STRIPE_SECRET_KEY présente \(mode TEST/.test(out))throw Error(out);});
+// ---------- placement des sièges
+const ALL=()=>run('SEAT_ROWS').map(x=>x[1]+x[2]);const ACCL=run('accLabels_()');
+t('placement : salle vide → 4 places côte à côte en C',()=>{const s=run('allocateOrdinary_(4,new Set())').map(x=>x[1]+x[2]);eq(run('estCoteACote_')(s),true);if(s[0][0]!=='C')throw Error(s);});
+t('placement : ordre des zones C–J, puis K–L, puis A, B, M–T',()=>{const pris=new Set(ALL().filter(x=>'CDEFGHIJ'.includes(x[0])));let s=run('allocateOrdinary_')(2,pris).map(x=>x[1]+x[2]);if(!'KL'.includes(s[0][0]))throw Error('zone 2 : '+s);
+  ALL().filter(x=>'KL'.includes(x[0])).forEach(x=>pris.add(x));s=run('allocateOrdinary_')(2,pris).map(x=>x[1]+x[2]);if(!'ABMNOPQRST'.includes(s[0][0]))throw Error('zone 3 : '+s);});
+t('placement : jamais de siège accompagnant PMR avant la remise en vente',()=>{const pris=new Set(ALL().filter(x=>!ACCL.includes(x)&&x!=='T15'));const s=run('allocateOrdinary_')(1,pris).map(x=>x[1]+x[2]);eq(s,['T15']);});
+t('placement : devant / derrière quand une rangée ne suffit plus',()=>{const libres=['D1','D2','E1'];const pris=new Set(ALL().filter(x=>!libres.includes(x)));const s=run('allocateOrdinary_')(3,pris).map(x=>x[1]+x[2]).sort();eq(s,['D1','D2','E1']);});
+t('remise en vente PMR : 72 h (aucun PMR) puis 24 h',()=>{const d=run("debutSpectacle_('06/01/2027','18h30')"),b={seats:new Set(),pmr:new Set()},L=run('accLiberes_');
+  eq([...L(b,d,new Date(d-100*3600e3))],[]);eq([...L(b,d,new Date(d-70*3600e3))],['J1','J2','J3','J4']);
+  eq([...L({seats:new Set(),pmr:new Set(['PMR2'])},d,new Date(d-70*3600e3))],[]);eq([...L(b,d,new Date(d-20*3600e3))].length,8);});
+t('places non côte à côte : confirmation demandée, rien n’est réservé',()=>{
+  const garder=['C1','C2','D1'],avant=sheets.RESERVATIONS.rows.length;
+  // Toute la salle prise par des invités sauf C1, C2, D1.
+  sheets.RESERVATIONS.rows.push(['SFX-PLEIN000','', 'X','Y','x@y.be','',279,0,ALL().filter(x=>!ACCL.includes(x)&&!garder.includes(x)).join(', '),'',0,'INVITE','INVITE','']);
+  const r=api('reserver',Object.assign({},person,{count:3,mode:'STRIPE'}));eq(r.ok,true,r.error);eq(r.data.confirmation,true);
+  if(!/C1-C2 et D1/.test(r.data.message))throw Error(r.data.message);eq(sheets.RESERVATIONS.rows.length,avant+1,'aucune réservation créée');
+  const r2=api('reserver',Object.assign({},person,{count:3,mode:'STRIPE',accepterSepare:true}));eq(r2.ok,true,r2.error);eq(r2.data.seats.sort(),['C1','C2','D1']);
+  sheets.RESERVATIONS.rows=sheets.RESERVATIONS.rows.filter(x=>x[0]!=='SFX-PLEIN000'&&x[0]!==r2.data.ref);delete cache.SFX_PUBLIC_STATE_V2;});
 console.log(`\n${ok} réussi(s), ${ko} échec(s)`);process.exit(ko?1:0);
