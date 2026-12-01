@@ -119,7 +119,15 @@ function accLiberes_(busy,debut,now){
 function candidates_(reserved,liberes){liberes=liberes||new Set();return SEAT_ROWS.filter(x=>(!isAcc_(x[0])||liberes.has(x[1]+x[2]))&&!reserved.has(x[1]+x[2]));}
 /** Nombre de places proposées au public (hors emplacements fauteuil). */
 function placesLibres_(busy,liberes){return candidates_(busy.seats,liberes).length;}
-function posCentre_(L,num){return num-(ROW_SIZE[L]+1)/2;}
+/* Géométrie réelle (plan de la salle, 02/12/2026) : siège n°1 du même côté dans toutes les rangées ;
+ * rangées P–S (11-12 sièges) alignées côté des numéros élevés ; passage transversal entre I et J. */
+const RANGS_ALIGNES_HAUT='PQRS',LARGEUR_REF=15.5,PASSAGES=['IJ'];
+/** Position du siège par rapport à l'axe central de la salle (en sièges ; 0 = centre). */
+function posCentre_(L,num){return RANGS_ALIGNES_HAUT.indexOf(L)>=0?num-ROW_SIZE[L]+(LARGEUR_REF-1)/2:num-(ROW_SIZE[L]+1)/2;}
+/** Places vides à gauche de la rangée sur les plans (rangées alignées côté numéros élevés). */
+function decalage_(L){return RANGS_ALIGNES_HAUT.indexOf(L)>=0?Math.max(0,15-ROW_SIZE[L]):0;}
+/** Deux rangées qui se suivent sans passage entre elles. */
+function voisines_(L1,L2){return Math.abs(HALL_ROWS.indexOf(L1)-HALL_ROWS.indexOf(L2))===1&&PASSAGES.indexOf(L1+L2)<0&&PASSAGES.indexOf(L2+L1)<0;}
 /** Le placement retenu est-il « côte à côte » (une seule rangée, sans trou) ? */
 function estCoteACote_(labels){if(labels.length<2)return true;const rows=new Set(labels.map(x=>x.charAt(0)));if(rows.size>1)return false;
   const n=labels.map(x=>Number(x.slice(1))).sort((a,b)=>a-b);return n[n.length-1]-n[0]===n.length-1;}
@@ -153,7 +161,7 @@ function allocateOrdinary_(n,reserved,liberes){
     letters.forEach((L,rank)=>{
       runsOf(L).forEach(run=>{const len=run.length;if(len<n)return;
         for(let a=0;a<=len-n;a++){const b=len-n-a,block=run.slice(a,a+n);
-          const centre=Math.abs((block[0][2]+block[n-1][2])/2-(ROW_SIZE[L]+1)/2);
+          const centre=Math.abs((posCentre_(L,block[0][2])+posCentre_(L,block[n-1][2]))/2);
           let cost=ZONE_CENTRE[z]?centre+HALL_ROWS.indexOf(L)*0.02:rank*10+centre;
           cost+=resteCout(L,run,a,b,spacing);
           if(!best||cost<best.cost)best={seats:block,cost};}
@@ -172,7 +180,7 @@ function allocateOrdinary_(n,reserved,liberes){
   const morceauCout=k=>k===1?12:0;
   // 2. Devant / derrière : deux rangées qui se suivent.
   let best=null;
-  for(let i=0;i+1<HALL_ROWS.length;i++){const L1=HALL_ROWS[i],L2=HALL_ROWS[i+1];
+  for(let i=0;i+1<HALL_ROWS.length;i++){const L1=HALL_ROWS[i],L2=HALL_ROWS[i+1];if(!voisines_(L1,L2))continue;
     for(let a=1;a<n;a++){const b=n-a,B1=blocs(L1,a);if(!B1.length)continue;const B2=blocs(L2,b);
       B1.forEach(p=>B2.forEach(q=>{if(!chevauche(p,q))return;
         const cost=ecart(p,q)*3+Math.abs(a-b)+morceauCout(a)+morceauCout(b)+p.reste+q.reste+(rowPref(L1)+rowPref(L2))/2+Math.abs((p.c0+q.c1)/2)*0.5;
@@ -183,7 +191,7 @@ function allocateOrdinary_(n,reserved,liberes){
     if(gap>maxGap)continue;const cost=gap*10+rowPref(L);if(!r||cost<r.cost)r={seats:sec,cost};}});return r;};
   best=memeRangee(2);if(best)return best.seats;
   // 4. Trois rangées qui se suivent (grands groupes).
-  if(n>=3){for(let i=0;i+2<HALL_ROWS.length;i++){const L1=HALL_ROWS[i],L2=HALL_ROWS[i+1],L3=HALL_ROWS[i+2];
+  if(n>=3){for(let i=0;i+2<HALL_ROWS.length;i++){const L1=HALL_ROWS[i],L2=HALL_ROWS[i+1],L3=HALL_ROWS[i+2];if(!voisines_(L1,L2)||!voisines_(L2,L3))continue;
     for(let a=1;a<n-1;a++)for(let b=1;a+b<n;b++){const c=n-a-b,B1=blocs(L1,a);if(!B1.length)continue;const B2=blocs(L2,b);if(!B2.length)continue;const B3=blocs(L3,c);if(!B3.length)continue;
       B2.forEach(q=>{const P=B1.filter(p=>chevauche(p,q)),R=B3.filter(r=>chevauche(q,r));
         P.forEach(p=>R.forEach(r=>{const cost=(ecart(p,q)+ecart(q,r))*3+morceauCout(a)+morceauCout(b)+morceauCout(c)+p.reste+q.reste+r.reste+(rowPref(L1)+rowPref(L2)+rowPref(L3))/3;
@@ -766,7 +774,7 @@ function seatMap_(rows){
     });
   });
   return {
-    rows:Object.keys(byRow).sort().map(letter=>({letter,seats:byRow[letter].sort((a,b)=>a.number-b.number)})),
+    rows:Object.keys(byRow).sort().map(letter=>({letter,offset:decalage_(letter),seats:byRow[letter].sort((a,b)=>a.number-b.number)})),
     pmr:[
       {label:'PMR1',occupied:busy.pmr.has('PMR1'),guest:guest.PMR1?guest.PMR1.name:''},
       {label:'PMR2',occupied:busy.pmr.has('PMR2'),guest:guest.PMR2?guest.PMR2.name:''}
@@ -824,7 +832,7 @@ function planPartage(v){
   rows.forEach(r=>{const st=String(r[C.STATUS]);if(!ACTIVE.includes(st))return;const k=st===STATUS.PAID?'paye':st===STATUS.GUEST?'invite':'attente';
     seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(x=>{etat[x]=k;});});
   const compte={paye:0,attente:0,invite:0,libre:0};
-  const rangs=HALL_ROWS.map(L=>({r:L,s:SEAT_ROWS.filter(x=>x[1]===L).map(x=>{const l=L+x[2];let k=etat[l]||(isAcc_(x[0])&&!lib.has(l)?'pmr':'libre');if(k!=='pmr')compte[k]++;return [x[2],k];})}));
+  const rangs=HALL_ROWS.map(L=>({r:L,d:decalage_(L),s:SEAT_ROWS.filter(x=>x[1]===L).map(x=>{const l=L+x[2];let k=etat[l]||(isAcc_(x[0])&&!lib.has(l)?'pmr':'libre');if(k!=='pmr')compte[k]++;return [x[2],k];})}));
   const out={titre:c.title,date:c.date,heure:c.time,vente:c.sale,rangs,pmr:['PMR1','PMR2'].map(x=>[x,etat[x]||'libre']),compte,maj:Utilities.formatDate(new Date(),'Europe/Brussels','dd/MM/yyyy HH:mm')};
   try{cache.put(key,JSON.stringify(out),30);}catch(e){}
   return out;
