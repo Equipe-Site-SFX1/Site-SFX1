@@ -108,7 +108,7 @@
    "g": "Portes ouvertes",
    "n": "Affiche des portes ouvertes 2027 (A4)",
    "type": "pdf",
-   "u": "documents/portes-ouvertes/Affiche-Portes-ouvertes-2027-A4.pdf",
+   "u": "documents/portes-ouvertes/Affiche-Portes-ouvertes-2027-A4.pdf?v=2",
    "icon": "etablissement",
    "desc": "Samedi 30 janvier 2027 · à imprimer",
    "timed": true
@@ -117,7 +117,7 @@
    "g": "Portes ouvertes",
    "n": "Visuel des portes ouvertes 2027 (réseaux sociaux)",
    "type": "img",
-   "u": "documents/portes-ouvertes/Visuel-Portes-ouvertes-2027-reseaux-sociaux.jpg",
+   "u": "documents/portes-ouvertes/Visuel-Portes-ouvertes-2027-reseaux-sociaux.jpg?v=2",
    "icon": "etablissement",
    "desc": "Format carré",
    "timed": true

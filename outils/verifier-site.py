@@ -19,7 +19,7 @@ with sync_playwright() as p:
       wide=pg.evaluate("[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+2 && getComputedStyle(e).position!='fixed').slice(0,4).map(e=>e.tagName+'.'+e.className)") if ovf>0 else []
       for h in pg.evaluate("[...document.querySelectorAll('a[href]')].map(a=>a.getAttribute('href'))"):
         if h.startswith(('http','mailto:','tel:')): ext.add(h) if h.startswith('http') else None; continue
-        path,_,frag=h.partition('#')
+        path,_,frag=h.partition('#'); path=path.split('?')[0]
         if path and not os.path.exists(os.path.join(root,unquote(path))): problems.append(f'{f}: lien cassé {h}')
         if frag and not path:
           if not pg.evaluate(f"!!document.getElementById('{frag}')"): problems.append(f'{f}: ancre absente #{frag}')

@@ -461,11 +461,11 @@ def po_cta():
 
 def po_banner():
     return (f'<section class="po-band" {TIMED} aria-label="Portes ouvertes"><div class="wrap po-band-in">'
-            f'<div class="po-poster scroll-reveal">{pic("affiche-po-2027", "Affiche des portes ouvertes du samedi 30 janvier 2027", sizes="(max-width:800px) 80vw, 380px")}</div>'
+            f'<div class="po-poster scroll-reveal">{pic("affiche-po-2027-v2", "Affiche des portes ouvertes du samedi 30 janvier 2027", sizes="(max-width:800px) 80vw, 380px")}</div>'
             f'<div class="po-copy"><p class="eyebrow">Bien plus qu’une école !</p><h2>Portes ouvertes<br><span>{PO["date_txt"]}</span></h2>'
             f'<p class="lead">Venez découvrir le Collège, rencontrer les équipes et poser toutes vos questions. Quatre créneaux de visite :</p>{creneaux_html()}'
             f'<div class="countdown" data-countdown="{PO["date_iso"]}" aria-live="off"></div>'
-            f'<div class="buttons">{reserve_btn()}{btn("Toutes les infos", "portes-ouvertes.html", "ghost")}{btn("Télécharger l’affiche", "documents/portes-ouvertes/Affiche-Portes-ouvertes-2027-A4.pdf", "ghost", True)}</div></div></div></section>')
+            f'<div class="buttons">{reserve_btn()}{btn("Toutes les infos", "portes-ouvertes.html", "ghost")}{btn("Télécharger l’affiche", "documents/portes-ouvertes/Affiche-Portes-ouvertes-2027-A4.pdf?v=2", "ghost", True)}</div></div></div></section>')
 
 def fond_banner(cls=""):
     return (f'<section class="fond-band {cls}"><div class="wrap fond-in"><div class="fond-ico" aria-hidden="true">✳</div><div><p class="eyebrow">Maternelle &amp; primaire</p>'
@@ -717,12 +717,12 @@ def p_po():
 <div class="countdown big" data-countdown="{PO["date_iso"]}" aria-live="off"></div>
 <div class="buttons">{reserve_btn()}</div>
 <p class="po-past notice" hidden>Les portes ouvertes 2027 ont eu lieu. Merci pour votre visite ! Pour toute question : <a href="contact.html">contactez-nous</a>.</p></div>
-<div class="po-poster big">{pic("affiche-po-2027", "Affiche des portes ouvertes du samedi 30 janvier 2027 : quatre créneaux, 9h, 11h, 14h et 16h", sizes="(max-width:800px) 90vw, 460px", eager=True)}</div></div></section>''' + \
+<div class="po-poster big">{pic("affiche-po-2027-v2", "Affiche des portes ouvertes du samedi 30 janvier 2027 : quatre créneaux, 9h, 11h, 14h et 16h", sizes="(max-width:800px) 90vw, 460px", eager=True)}</div></div></section>''' + \
         section("S’inscrire", f'<div class="split"><div><h2>Réservez votre créneau.</h2><p class="lead">L’inscription est obligatoire pour organiser l’accueil de chaque groupe dans de bonnes conditions.</p>{reg}</div><div class="info-cards" style="grid-template-columns:1fr 1fr"><div class="info-card"><span class="ico" aria-hidden="true">📍</span><h3>Où ?</h3><p>Rue de Rome 18, 4800 Verviers — à deux pas de la gare centrale et de la gare du Palais.</p></div><div class="info-card"><span class="ico" aria-hidden="true">🕘</span><h3>Quand ?</h3><p>{PO["date_txt"]}, à 9h, 11h, 14h ou 16h.</p></div></div></div>') + \
         section("Pourquoi choisir SFXun ?", f'<div class="split" style="align-items:start"><div><h2>Ce que vous découvrirez.</h2><ul class="ticks big">{"".join(f"<li>{esc(x)}</li>" for x in why)}</ul></div><div><h2>Nos projets actuels</h2><ul class="ticks">{"".join(f"<li>{esc(x)}</li>" for x in proj)}</ul></div></div>', "soft") + \
         section("Idées reçues", myths(), "") + \
         section("À voir avant de venir", f'<div class="cards">{card("sfx-microscope", "Secondaire", "Grilles et options", "Le tronc commun S1–S3 et les options du 2e et du 3e degré.", "grilles.html")}{card("immersion-binome", "Langues", "Immersion en néerlandais", "Le parcours EMILE de la S1 à la 6e.", "immersion.html")}{card("sfx-ecrit", "Accompagnement", "L’excellence, un chemin accompagné", "Co-enseignement, tutorat, coaching, école des devoirs…", "secondaire.html")}</div>') + \
-        section("Partager", f'<div class="banner"><div><h2>Faites passer le mot !</h2><p>Affiche A4 à imprimer et visuel pour les réseaux sociaux.</p></div><div class="buttons" style="margin:0">{btn("Affiche A4 (PDF)", "documents/portes-ouvertes/Affiche-Portes-ouvertes-2027-A4.pdf", "light", True)}{btn("Visuel réseaux sociaux", "documents/portes-ouvertes/Visuel-Portes-ouvertes-2027-reseaux-sociaux.jpg", "ghost", True)}</div></div>', "soft") + \
+        section("Partager", f'<div class="banner"><div><h2>Faites passer le mot !</h2><p>Affiche A4 à imprimer et visuel pour les réseaux sociaux.</p></div><div class="buttons" style="margin:0">{btn("Affiche A4 (PDF)", "documents/portes-ouvertes/Affiche-Portes-ouvertes-2027-A4.pdf?v=2", "light", True)}{btn("Visuel réseaux sociaux", "documents/portes-ouvertes/Visuel-Portes-ouvertes-2027-reseaux-sociaux.jpg?v=2", "ghost", True)}</div></div>', "soft") + \
         fond_banner()
 
 @page("actualites.html", "Vie à SFX1 · Actualités", "Projets, activités et moments forts de la vie au Collège SFX1.", "actualites.html")
