@@ -104,4 +104,19 @@ t('plan partagé : clé obligatoire, aucun nom renvoyé',()=>{eq(api('planPartag
   eq(api('planPartage',{cle:'mauvaisemauvaisemauvaise'}).ok,false);const r=api('planPartage',{cle:'abcdefabcdefabcdefabcdefabcdef12'});eq(r.ok,true,r.error);
   const txt=JSON.stringify(r.data);if(/Dupont|Marie|example\.be/.test(txt))throw Error('donnée personnelle');eq(r.data.rangs.length,20);
   const n=r.data.rangs.reduce((t,x)=>t+x.s.length,0);eq(n,290);if(!(r.data.compte.paye+r.data.compte.attente+r.data.compte.invite+r.data.compte.libre<=290))throw Error('compte');});
+const COLMAIL=run('C.MAIL');
+t('places invités : confirmation au bloqueur et à l’e-mail invité',()=>{
+  const m0=mails.length;const msg=run(`reserverInvites({name:'Invités direction',email:'invite@example.be',seats:['T1','T2'],note:''})`);
+  if(!/Confirmation envoyée à : invite@example\.be, anthony\.cipolla@sfx1\.org/.test(msg))throw Error(msg);
+  eq(mails.length,m0+2);eq(mails.slice(m0).map(m=>m.to),['invite@example.be','anthony.cipolla@sfx1.org']);
+  if(!/T1/.test(mails[m0].htmlBody)||!/Invités direction/.test(mails[m0].htmlBody)||!mails[m0].inlineImages.sfxlogo)throw Error('contenu');
+  const row=sheets.RESERVATIONS.rows.find(x=>/T1, T2/.test(x[8]));eq(row[COLMAIL],'ENVOYE');
+  // sans e-mail invité : seulement le bloqueur ; même adresse : un seul envoi
+  const m1=mails.length;run(`reserverInvites({name:'Presse',email:'',seats:['T3'],note:''})`);eq(mails.length,m1+1);eq(mails[m1].to,'anthony.cipolla@sfx1.org');
+  const m2=mails.length;run(`reserverInvites({name:'Moi',email:'Anthony.Cipolla@sfx1.org',seats:['T4'],note:''})`);eq(mails.length,m2+1);
+  // échec d'envoi : la réservation reste, la colonne e-mail signale l'erreur
+  const orig=ctx.MailApp.sendEmail;ctx.MailApp.sendEmail=()=>{throw Error('quota')};
+  try{const msg2=run(`reserverInvites({name:'Erreur',email:'',seats:['T5'],note:''})`);if(!/Aucun e-mail/.test(msg2))throw Error(msg2);
+    const r5=sheets.RESERVATIONS.rows.find(x=>x[8]==='T5');if(!/^ERREUR: .*quota/.test(r5[COLMAIL]))throw Error(r5[COLMAIL]);}finally{ctx.MailApp.sendEmail=orig;}
+  sheets.RESERVATIONS.rows=sheets.RESERVATIONS.rows.filter(x=>!/^INV-/.test(x[0])||!/^T[1-5]/.test(x[8]));delete cache.SFX_PUBLIC_STATE_V2;});
 console.log(`\n${ok} réussi(s), ${ko} échec(s)`);process.exit(ko?1:0);

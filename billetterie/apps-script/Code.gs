@@ -602,6 +602,30 @@ function libererReservation(ref){admin_();ref=String(ref||'').trim();
   return 'Places libérées (statut ANNULE).'+(lateOnline?' Paiement reçu : effectuez le remboursement dans '+nom+'.':'')+' Aucun e-mail n’est envoyé automatiquement au spectateur.';}
 /** INVITÉS — l'administration bloque des sièges précis (statut INVITE, 0 €) puis peut les remettre en vente
  * en totalité ou en partie. Les sièges invités ne sont jamais attribués au public. */
+// Confirmation des places invités : envoyée à la personne qui bloque et à l'e-mail invité (s'il est indiqué).
+function mailInvites_(ref,who){
+  const sh=sheet_(SFX.SHEET),rows=sh.getRange(1,1,sh.getLastRow(),SFX.HEADERS.length).getValues();
+  const i=rows.findIndex(x=>String(x[C.REF])===ref);if(i<1)return [];
+  const r=rows[i],line=i+1,cfg=config_(),e=safeText_;
+  const guest=String(r[C.EMAIL]||'').trim(),blocker=String(who||'').trim();
+  const dest=[];[guest,blocker].forEach(x=>{if(x&&/^\S+@\S+\.\S+$/.test(x)&&!dest.some(d=>same_(d,x)))dest.push(x);});
+  if(!dest.length){sh.getRange(line,C.MAIL+1).setValue('SANS_EMAIL');return [];}
+  const name=String(r[C.LAST]||'').trim(),count=Number(r[C.COUNT])||0;
+  const html=mailLayout_('Places invités','Vos places sont réservées',
+    'Bonjour, '+count+' place(s) ont été réservées pour <strong>'+e(name)+'</strong>. Ces places sont offertes : aucun paiement n’est demandé.',
+    '<div style="background:#eaf6ee;color:#17653a;padding:13px 15px;border-radius:11px;font-size:14px;font-weight:800;">✓ Places invités confirmées · '+count+' place(s)</div>'+mailInfos_(r,cfg),
+    '<div style="border-left:4px solid #a50e2e;padding:10px 13px;background:#fbf5f7;color:#584c55;font-size:13px;line-height:20px;">'+
+    '<strong>Conservez cet e-mail.</strong> Il contient la référence et les places pour le contrôle à l’entrée.</div>');
+  const plain='SFX1 - PLACES INVITÉS\nRéférence : '+r[C.REF]+'\nInvités : '+name+'\nÉvénement : '+cfg.title+'\nDate : '+mailDateFr_(cfg.date)+' '+cfg.time+'\nLieu : '+cfg.location+'\nPlaces : '+r[C.SEATS]+'\nPMR : '+r[C.PMRSLOTS]+'\nMontant : 0 € (places offertes)';
+  const sent=[],errs=[];
+  dest.forEach(to=>{try{
+    MailApp.sendEmail({to,name:'Billetterie SFX1',subject:'SFX1 · Places invités réservées — '+r[C.REF],htmlBody:html,inlineImages:{sfxlogo:logoImage_()},body:plain});sent.push(to);
+  }catch(err){errs.push(to+' : '+err.message);}});
+  sh.getRange(line,C.MAIL+1).setValue(errs.length?'ERREUR: '+errs.join(' | '):'ENVOYE');
+  if(sent.length)log_(ref,'EMAIL_INVITES',sent.join(', '));
+  if(errs.length)log_(ref,'EMAIL_ERREUR',errs.join(' | '));
+  return sent;
+}
 function reserverInvites(v){admin_();v=v||{};
   const name=String(v.name||'').trim(),email=String(v.email||'').trim(),note=String(v.note||'').trim();
   const seats=[...new Set((v.seats||[]).map(x=>String(x).trim().toUpperCase()).filter(Boolean))];
@@ -611,21 +635,22 @@ function reserverInvites(v){admin_();v=v||{};
   if(!seats.length&&!slots.length)throw Error('Sélectionnez au moins un siège sur le plan.');
   const valid=new Set(SEAT_ROWS.map(x=>x[1]+x[2]));const bad=seats.filter(s=>!valid.has(s)).concat(slots.filter(s=>s!=='PMR1'&&s!=='PMR2'));
   if(bad.length)throw Error('Sièges inconnus : '+bad.join(', '));
-  const lock=adminLock_();let ref;
+  const lock=adminLock_(),who=Session.getActiveUser().getEmail();let ref;
   try{const busy=booked_(data_());
     const clash=seats.filter(s=>busy.seats.has(s)).concat(slots.filter(s=>busy.pmr.has(s)));
     if(clash.length)throw Error('Déjà réservés entre-temps : '+clash.join(', ')+'. Actualisez le plan puis recommencez.');
-    const who=Session.getActiveUser().getEmail(),now=new Date();ref='INV-'+Utilities.getUuid().slice(0,8).toUpperCase();
+    const now=new Date();ref='INV-'+Utilities.getUuid().slice(0,8).toUpperCase();
     const order=s=>SEAT_ROWS.findIndex(x=>x[1]+x[2]===s);seats.sort((a,b)=>order(a)-order(b));slots.sort();
     const row=new Array(SFX.HEADERS.length).fill('');
     row[C.REF]=ref;row[C.DATE]=now;row[C.LAST]=cellText_(name);row[C.EMAIL]=cellText_(email);row[C.COUNT]=seats.length+slots.length;row[C.PMR]=slots.length;
-    row[C.SEATS]=seats.join(', ');row[C.PMRSLOTS]=slots.join(', ');row[C.AMOUNT]=0;row[C.MODE]='INVITE';row[C.STATUS]=STATUS.GUEST;row[C.MAIL]='SANS_EMAIL';
+    row[C.SEATS]=seats.join(', ');row[C.PMRSLOTS]=slots.join(', ');row[C.AMOUNT]=0;row[C.MODE]='INVITE';row[C.STATUS]=STATUS.GUEST;row[C.MAIL]='EN_COURS';
     row[C.NOTE]=cellText_((note?note+' · ':'')+'Bloqué par '+who+' le '+dateTxt_(now));
     const sh=sheet_(SFX.SHEET);sh.getRange(sh.getLastRow()+1,1,1,row.length).setValues([row]);SpreadsheetApp.flush();
     log_(ref,'INVITES',who+' · '+seats.concat(slots).join(', '));
   }finally{lock.releaseLock();}
   viderCache_();
-  return (seats.length+slots.length)+' place(s) bloquée(s) pour « '+name+' » ('+ref+').';}
+  const sent=mailInvites_(ref,who);
+  return (seats.length+slots.length)+' place(s) bloquée(s) pour « '+name+' » ('+ref+').'+(sent.length?' Confirmation envoyée à : '+sent.join(', ')+'.':' Aucun e-mail de confirmation n’a pu être envoyé (voir la colonne e-mail).');}
 /** Remet en vente des sièges invités : la liste donnée, ou tous si la liste est vide. */
 function libererInvites(ref,list){admin_();ref=String(ref||'').trim();
   const pick=new Set((list||[]).map(x=>String(x).trim().toUpperCase()).filter(Boolean));
