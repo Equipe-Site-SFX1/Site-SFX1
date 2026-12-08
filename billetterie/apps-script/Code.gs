@@ -54,7 +54,7 @@ function nomPaiement_(mode){return mode==='STRIPE'?'Stripe':mode==='SUMUP'?'SumU
 function oui_(v){if(v===true)return true;const t=String(v==null?'':v).trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');return ['OUI','TRUE','VRAI','1','X','ACTIF','ACTIVE','ON'].indexOf(t)>=0;}
 function admin_(){const email=(Session.getActiveUser().getEmail()||'').trim().toLowerCase();if(!SFX.ADMINS.includes(email))throw Error('Accès administrateur refusé : '+(email||'identité indisponible'));}
 // Les éléments de menu appellent uniquement des fonctions publiques (sans « _ » final), protégées par admin_.
-function onOpen(){SpreadsheetApp.getUi().createMenu('Billetterie SFX1').addItem('Ouvrir le panneau de paiements','ouvrirAdministration').addItem('Vente : OUVRIR','ouvrirVente').addItem('Vente : pas encore ouverte','venteBientot').addItem('Vente : TERMINÉE','terminerVente').addSeparator().addItem('Synchroniser les paiements en ligne','synchroniserMaintenant').addItem('Tester la connexion Stripe','testerConnexionStripe').addItem('Rafraîchir le plan de salle admin','rafraichirPlanAdmin').addItem('Lien de partage du plan (organisateur)','lienPartagePlan').addItem('Changer le lien de partage du plan','changerLienPartagePlan').addItem('Actualiser le tableau de bord','actualiserTableauDeBord').addSeparator().addItem('Vérifier l’installation (lecture seule)','verifierInstallation').addToUi();}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Billetterie SFX1').addItem('Ouvrir le panneau de paiements','ouvrirAdministration').addItem('Vente : OUVRIR','ouvrirVente').addItem('Vente : pas encore ouverte','venteBientot').addItem('Vente : TERMINÉE','terminerVente').addSeparator().addItem('Synchroniser les paiements en ligne','synchroniserMaintenant').addItem('Tester la connexion Stripe','testerConnexionStripe').addItem('Rafraîchir le plan de salle admin','rafraichirPlanAdmin').addItem('Lien de partage du plan (organisateur)','lienPartagePlan').addItem('Changer le lien de partage du plan','changerLienPartagePlan').addItem('Actualiser le tableau de bord','actualiserTableauDeBord').addItem('Liste d’attente : tout effacer (après l’événement)','viderListeAttente').addSeparator().addItem('Vérifier l’installation (lecture seule)','verifierInstallation').addToUi();}
 function configDefaults_(){return [
     ['Paramètre','Valeur'],['Spectacle',SFX.SHOW],['Date',"'"+SFX.DATE],['Heure',"'"+SFX.TIME],['Lieu',SFX.LOCATION],['Prix par personne',SFX.PRICE],['Banque',SFX.IBAN],['Bénéficiaire',SFX.BENEFICIARY],['Sièges fixes',290],['Emplacements fauteuil PMR',2],['Statut de réservation','OUVERT']].concat(PAY_ROWS.map(p=>[p[0],p[2]]));}
 /** Ajoute dans CONFIGURATION les cases à cocher des moyens de paiement qui manquent (sans toucher aux autres lignes). */
@@ -228,7 +228,7 @@ function allocatePMR_(count,pmrCount,busy,liberes){const companion=count-pmrCoun
   return{seats:seats.concat(reste),slots:sides.map(s=>s.slot)};
 }
 function labelById_(id){const s=SEAT_ROWS.find(x=>x[0]===id);return s[1]+s[2];}
-function validate_(v){const first=String(v.first||'').trim(),last=String(v.last||'').trim(),email=String(v.email||'').trim(),phone=String(v.phone||'').trim();const count=Number(v.count),pmr=Number(v.pmr||0),mode=String(v.mode||'STRIPE').toUpperCase();if(first.length<2||last.length<2||!/^\S+@\S+\.\S+$/.test(email))throw Error('Indiquez un nom, un prénom et un e-mail valide.');if(!Number.isInteger(count)||count<1||count>SFX.MAX_PEOPLE||!Number.isInteger(pmr)||pmr<0||pmr>2||pmr>count||!['STRIPE','VIREMENT','SUR_PLACE'].includes(mode))throw Error('Nombre de places ou mode de paiement invalide.');return {first,last,email,phone,count,pmr,mode,accepterSepare:v.accepterSepare===true};}
+function validate_(v){const first=String(v.first||'').trim(),last=String(v.last||'').trim(),email=String(v.email||'').trim(),phone=String(v.phone||'').trim();const count=Number(v.count),pmr=Number(v.pmr||0),mode=String(v.mode||'STRIPE').toUpperCase();if(first.length<2||last.length<2||!/^\S+@\S+\.\S+$/.test(email))throw Error('Indiquez un nom, un prénom et un e-mail valide.');if(!Number.isInteger(count)||count<1||count>SFX.MAX_PEOPLE||!Number.isInteger(pmr)||pmr<0||pmr>2||pmr>count||!['STRIPE','VIREMENT','SUR_PLACE'].includes(mode))throw Error('Nombre de places ou mode de paiement invalide.');return {first,last,email,phone,count,pmr,mode,accepterSepare:v.accepterSepare===true,code:codeAttente_(v.code)};}
 function log_(ref,action,detail){try{sheet_(SFX.LOG).appendRow([new Date(),ref,action,String(detail||'')]);}catch(e){console.warn(e);}}
 function safeText_(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 // Affichage en français sans conversion de Date en texte technique anglais.
@@ -300,14 +300,27 @@ function saleState_(v){const t=String(v==null||v===''?'OUVERT':v).trim().toUpper
 const SALE_MSG={BIENTOT:'La vente des billets n’est pas encore ouverte.',TERMINE:'La vente des billets est terminée.',FERME:'Les réservations sont actuellement fermées.'};
 /** Modes réellement proposés : cochés dans CONFIGURATION (et, pour Stripe, clé présente). */
 function modesPublics_(c){return {STRIPE:!!(c.pay.STRIPE&&stripeKey_()),VIREMENT:!!c.pay.VIREMENT,SUR_PLACE:!!c.pay.SUR_PLACE};}
-function etatPublic_(){const c=config_(),b=booked_(data_()),modes=modesPublics_(c),lib=accLiberes_(b,c.debut);
+function etatPublic_(code){const c=config_(),b=booked_(data_()),modes=modesPublics_(c),lib=accLiberes_(b,c.debut);
   const show={title:c.title,date:c.date,time:c.time,location:c.location,price:c.price,open:c.open,sale:c.sale};
-  return{show,remaining:placesLibres_(b,lib),pmrRemaining:2-b.pmr.size,payModes:modes,onlineConfigured:modes.STRIPE};}
+  const out={show,remaining:placesLibres_(b,lib),pmrRemaining:2-b.pmr.size,payModes:modes,onlineConfigured:modes.STRIPE};
+  // LISTE D'ATTENTE (option B) : tant que des inscrits attendent, les places libérées ne sont proposées qu'à eux, par lien personnel.
+  const wait=attenteActive_();
+  if(code){const e=wait.find(x=>x.code===code&&x.status!==WAIT.WAITING);
+    if(e&&c.open){out.invite={first:e.first,places:e.places};return out;}
+    out.inviteError='Ce lien de la liste d’attente n’est plus valable (déjà utilisé ou retiré). Contactez la Salle du Centre si besoin.';}
+  if(wait.length){out.remaining=0;out.pmrRemaining=0;}
+  out.waitOpen=!!(c.open&&out.remaining<1);out.waitCount=wait.length;
+  return out;}
 function reserver(v){const input=validate_(v),lock=LockService.getScriptLock();
   if(!lock.tryLock(30000))throw Error('Beaucoup de réservations simultanées : patientez quelques secondes puis réessayez. Aucune place n’a été bloquée.');
-  let row,ref,paymentUrl='',payload,showTitle=SFX.SHOW;
+  let row,ref,paymentUrl='',payload,showTitle=SFX.SHOW,invite=null;
   try{const cfg=config_();showTitle=cfg.title;if(!cfg.open)throw Error(SALE_MSG[cfg.sale]||SALE_MSG.FERME);
     if(!modesPublics_(cfg)[input.mode])throw Error('Ce mode de paiement n’est pas disponible pour cet événement. Rechargez la page et choisissez un autre mode.');
+    const wait=attenteActive_();
+    if(input.code){invite=wait.find(x=>x.code===input.code&&x.status!==WAIT.WAITING);
+      if(!invite)throw Error('Ce lien de la liste d’attente n’est plus valable (déjà utilisé ou retiré).');
+      if(input.count>invite.places)throw Error('Ce lien permet de réserver au maximum '+invite.places+' place(s).');}
+    else if(wait.length)throw Error('Complet : les places qui se libèrent sont proposées aux personnes inscrites sur la liste d’attente.');
     const active=data_(),busy=booked_(active),lib=accLiberes_(busy,cfg.debut);let chosen,slots=[];
     if(input.pmr){const p=allocatePMR_(input.count,input.pmr,busy,lib);chosen=p.seats;slots=p.slots;}else chosen=allocateOrdinary_(input.count,busy.seats,lib).map(x=>x[1]+x[2]);
     // Places non côte à côte : le visiteur confirme avant que la réservation (et le paiement) soient créés.
@@ -324,6 +337,7 @@ function reserver(v){const input=validate_(v),lock=LockService.getScriptLock();
     // Version « feuille » : textes du public protégés contre les formules, téléphone conservé en texte (0 initial, +32).
     const sheetRow=payload.map((x,i)=>i===C.PHONE?(x?"'"+x:''):([C.LAST,C.FIRST,C.EMAIL].includes(i)?cellText_(x):x));
     const s=sheet_(SFX.SHEET);row=s.getLastRow()+1;s.getRange(row,1,1,SFX.HEADERS.length).setValues([sheetRow]);SpreadsheetApp.flush();log_(ref,'CREATION',input.mode);
+    if(invite){majAttente_(invite.line,{status:WAIT.BOOKED,ref:ref});log_(ref,'ATTENTE_RESERVE','n°'+invite.id);}
   }finally{lock.releaseLock();}
   try{mailReservation_(payload);}catch(err){log_(ref,'EMAIL_ERREUR',err.message);}
   // Ne pas recalculer le plan (centaines d'écritures Sheets) ni le tableau de bord dans le parcours public.
@@ -332,6 +346,103 @@ function reserver(v){const input=validate_(v),lock=LockService.getScriptLock();
   const exp=payload[C.EXPIRES];
   return {ref,seats:payload[C.SEATS].split(',').map(x=>x.trim()).filter(Boolean),pmr:payload[C.PMRSLOTS].split(',').map(x=>x.trim()).filter(Boolean),amount:payload[C.AMOUNT],deadline:exp instanceof Date?exp.toISOString():'',mode:payload[C.MODE],paymentUrl:paymentUrl,first:input.first,title:showTitle};
 }
+/* ---------------------------------------------------------------- LISTE D'ATTENTE (version simple, option B)
+ * Quand la salle est complète, le public s'inscrit (onglet LISTE_ATTENTE). Tant qu'au moins un inscrit attend,
+ * la billetterie publique reste « Complet » : les places libérées ne sont réservables qu'avec le lien personnel
+ * (?attente=CODE) que l'administration envoie depuis le panneau. Alerte e-mail aux administrateurs quand des
+ * places se libèrent (contrôle toutes les 5 minutes). RGPD : consentement obligatoire, effacement après l'événement. */
+const WAIT_SHEET='LISTE_ATTENTE';
+const WAIT_HEADERS=['N°','Inscrit le','Nom','Prénom','E-mail','Téléphone','Places','Dont PMR','Statut','Code','Lien envoyé le','Réservation','Remarque'];
+const W={ID:0,DATE:1,LAST:2,FIRST:3,EMAIL:4,PHONE:5,PLACES:6,PMR:7,STATUS:8,CODE:9,SENT:10,REF:11,NOTE:12};
+const WAIT={WAITING:'EN_ATTENTE',SENT:'LIEN_ENVOYE',CALLED:'APPELE',BOOKED:'A_RESERVE',NO:'PLUS_INTERESSE'};
+const WAIT_ACTIVE=[WAIT.WAITING,WAIT.SENT,WAIT.CALLED];
+function codeAttente_(v){const c=String(v||'').trim().toUpperCase();return /^[A-Z0-9]{12}$/.test(c)?c:'';}
+function attenteSheet_(){const ss=ss_();let sh=ss.getSheetByName(WAIT_SHEET);
+  if(!sh){sh=ss.insertSheet(WAIT_SHEET);sh.getRange(1,1,1,WAIT_HEADERS.length).setValues([WAIT_HEADERS]);try{style_(sh,WAIT_HEADERS.length);}catch(e){}}
+  return sh;}
+function attente_(){const ss=ss_(),sh=ss.getSheetByName(WAIT_SHEET);if(!sh)return [];const last=sh.getLastRow();if(last<2)return [];
+  return sh.getRange(2,1,last-1,WAIT_HEADERS.length).getValues().map((r,i)=>({line:i+2,id:Number(r[W.ID])||i+1,date:r[W.DATE],last:String(r[W.LAST]),first:String(r[W.FIRST]),
+    email:String(r[W.EMAIL]),phone:String(r[W.PHONE]),places:Number(r[W.PLACES])||1,pmr:Number(r[W.PMR])||0,status:String(r[W.STATUS]),code:String(r[W.CODE]),sent:r[W.SENT],ref:String(r[W.REF]),note:String(r[W.NOTE])}));}
+function attenteActive_(){return attente_().filter(x=>WAIT_ACTIVE.includes(x.status));}
+function majAttente_(line,v){const sh=attenteSheet_();
+  if(v.status)sh.getRange(line,W.STATUS+1).setValue(v.status);if(v.code)sh.getRange(line,W.CODE+1).setValue(v.code);
+  if(v.sent)sh.getRange(line,W.SENT+1).setValue(v.sent);if(v.ref)sh.getRange(line,W.REF+1).setValue(v.ref);
+  if(v.note!=null)sh.getRange(line,W.NOTE+1).setValue(cellText_(v.note));}
+function lienAttente_(code){const ret=String(props_().getProperty('STRIPE_RETURN_URL')||SFX.STRIPE_RETURN).split('?')[0];return ret+'?attente='+code;}
+/** PUBLIC (liste blanche de API.gs) : inscription sur la liste d'attente, seulement quand la billetterie affiche « Complet ». */
+function inscrireAttente(v){v=v||{};
+  const first=String(v.first||'').trim(),last=String(v.last||'').trim(),email=String(v.email||'').trim(),phone=String(v.phone||'').trim();
+  const places=Number(v.count),pmr=Number(v.pmr||0);
+  if(first.length<2||last.length<2||!/^\S+@\S+\.\S+$/.test(email))throw Error('Indiquez un nom, un prénom et un e-mail valide.');
+  if(!Number.isInteger(places)||places<1||places>SFX.MAX_PEOPLE||!Number.isInteger(pmr)||pmr<0||pmr>2||pmr>places)throw Error('Nombre de places invalide.');
+  if(v.consent!==true)throw Error('Cochez la case d’accord pour que nous puissions vous contacter.');
+  const lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw Error('Beaucoup de demandes simultanées : réessayez dans quelques secondes.');
+  let pos,id,deja=false,cfg;
+  try{cfg=config_();if(!cfg.open)throw Error(SALE_MSG[cfg.sale]||SALE_MSG.FERME);
+    const st=etatPublic_();if(!st.waitOpen)throw Error('Des places sont encore disponibles : réservez-les directement.');
+    const act=attenteActive_(),mine=act.find(x=>same_(x.email,email));
+    if(mine){deja=true;id=mine.id;pos=act.indexOf(mine)+1;}
+    else{const sh=attenteSheet_(),all=attente_();id=all.reduce((m,x)=>Math.max(m,x.id),0)+1;
+      const row=[id,new Date(),cellText_(last),cellText_(first),cellText_(email),phone?"'"+phone:'',places,pmr,WAIT.WAITING,'','','',''];
+      sh.getRange(sh.getLastRow()+1,1,1,row.length).setValues([row]);SpreadsheetApp.flush();pos=act.length+1;log_('ATT-'+id,'ATTENTE_INSCRIPTION',places+' place(s)');}
+  }finally{lock.releaseLock();}
+  viderCache_();
+  if(!deja){try{mailAttenteInscription_(first,email,places,pos,cfg);}catch(e){log_('ATT-'+id,'EMAIL_ERREUR',e.message);}}
+  return {position:pos,places:places,deja:deja};}
+function mailAttenteInscription_(first,email,places,pos,cfg){const e=safeText_;
+  const html=mailLayout_('Liste d’attente','Vous êtes inscrit(e) sur la liste d’attente',
+    'Bonjour '+e(first)+', votre demande de <strong>'+places+' place(s)</strong> est enregistrée. Vous êtes actuellement <strong>n° '+pos+'</strong> sur la liste d’attente.',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0 6px;margin:16px 0;">'+mailBox_('Événement',e(cfg.title))+mailBox_('Quand',e(mailDateFr_(cfg.date))+' · '+e(cfg.time))+mailBox_('Lieu',e(cfg.location))+'</table>',
+    '<div style="border-left:4px solid #a50e2e;padding:10px 13px;background:#fbf5f7;color:#584c55;font-size:13px;line-height:20px;"><strong>Aucun paiement maintenant.</strong> L’inscription ne garantit pas de place. Si des places se libèrent, l’équipe de la Salle du Centre vous enverra un lien personnel pour réserver. Vos coordonnées servent uniquement à cela et seront effacées après l’événement.</div>');
+  MailApp.sendEmail({to:email,name:'Billetterie SFX1',subject:'SFX1 · Liste d’attente — '+cfg.title,htmlBody:html,inlineImages:{sfxlogo:logoImage_()},
+    body:'Vous êtes inscrit(e) sur la liste d’attente ('+places+' place(s), n° '+pos+') pour '+cfg.title+'. Aucun paiement maintenant ; si des places se libèrent, nous vous enverrons un lien personnel.'});}
+/** Alerte aux administrateurs quand le nombre de places réellement libres augmente et que des inscrits attendent. */
+function alerteAttente_(rows){const act=attenteActive_(),p=props_(),key='SFX_ATTENTE_LIBRES';
+  const c=config_(),b=booked_(rows||data_()),libres=placesLibres_(b,accLiberes_(b,c.debut)),avant=Number(p.getProperty(key)||0);
+  p.setProperty(key,String(libres));
+  if(!act.length||libres<=avant||libres<1)return '';
+  const e=safeText_,attend=act.filter(x=>x.status===WAIT.WAITING).slice(0,6);
+  const liste=attend.map(x=>'<tr><td style="padding:9px 12px;border:1px solid #ecdee3;background:#fff;font-size:14px;"><strong>'+x.id+'. '+e(x.first)+' '+e(x.last)+' — '+x.places+' place(s)'+(x.places<=libres?' ✔':'')+'</strong><br><span style="color:#81747d;font-size:13px;">'+(x.places<=libres?e(x.email)+(x.phone?' · '+e(x.phone):''):'trop de places demandées pour l’instant')+'</span></td></tr>').join('');
+  const html=mailLayout_('Alerte liste d’attente',libres+' place(s) libre(s)',
+    'Des places se sont libérées pour <strong>'+e(c.title)+'</strong>. La billetterie publique reste « Complet » : '+act.length+' personne(s) sur la liste d’attente.',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0 6px;margin:12px 0;">'+(liste||'<tr><td style="padding:9px 12px;">Tous les inscrits ont déjà reçu un lien.</td></tr>')+'</table>',
+    '<div style="font-size:13px;color:#584c55;">Ouvrez le classeur, menu « Billetterie SFX1 » &gt; « Ouvrir le panneau de paiements », section « Liste d’attente », puis « Envoyer le lien » au suivant.</div>');
+  MailApp.sendEmail({to:SFX.ADMINS.join(','),name:'Billetterie SFX1',subject:'SFX1 · '+libres+' place(s) libérée(s) — liste d’attente',htmlBody:html,inlineImages:{sfxlogo:logoImage_()},
+    body:libres+' place(s) libre(s) pour '+c.title+'. '+act.length+' personne(s) en liste d’attente. Panneau de paiements > Liste d’attente.'});
+  log_('ATTENTE','ALERTE',libres+' place(s) libre(s)');return 'alerte envoyée';}
+/** ADMIN : liste d'attente pour le panneau. */
+function listeAttente(){admin_();const c=config_(),b=booked_(data_()),libres=placesLibres_(b,accLiberes_(b,c.debut));let rang=0;
+  return {libres,entries:attente_().map(x=>({id:x.id,date:dateTxt_(x.date),name:x.first+' '+x.last,email:x.email,phone:x.phone,places:x.places,pmr:x.pmr,status:x.status,
+    rank:WAIT_ACTIVE.includes(x.status)?++rang:0,sent:dateTxt_(x.sent),ref:x.ref,note:x.note,lien:x.code?lienAttente_(x.code):''}))};}
+/** ADMIN : envoie (ou renvoie) à l'inscrit son lien personnel de réservation. */
+function envoyerLienAttente(id){admin_();id=Number(id);const lock=adminLock_();let x,code;
+  try{x=attente_().find(y=>y.id===id);if(!x)throw Error('Inscrit introuvable.');if(!WAIT_ACTIVE.includes(x.status))throw Error('Cet inscrit n’est plus en attente ('+x.status+').');
+    code=x.code||Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase();
+    majAttente_(x.line,{status:WAIT.SENT,code:code,sent:new Date()});SpreadsheetApp.flush();}finally{lock.releaseLock();}
+  viderCache_();const c=config_(),e=safeText_,url=lienAttente_(code);
+  const html=mailLayout_('Liste d’attente','Des places se sont libérées !',
+    'Bonjour '+e(x.first)+', bonne nouvelle : vous pouvez maintenant réserver jusqu’à <strong>'+x.places+' place(s)</strong>. Ce lien vous est personnel ; les places sont attribuées dans l’ordre des réservations, ne tardez pas.',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0 6px;margin:16px 0;">'+mailBox_('Événement',e(c.title))+mailBox_('Quand',e(mailDateFr_(c.date))+' · '+e(c.time))+mailBox_('Lieu',e(c.location))+'</table>'+
+    '<p style="text-align:center;margin:22px 0;"><a href="'+e(url)+'" style="display:inline-block;background:#a50e2e;color:#fff;text-decoration:none;font-weight:800;padding:14px 26px;border-radius:999px;">Réserver mes places</a></p>',
+    '<div style="font-size:12px;color:#746b73;">Si le bouton ne fonctionne pas, copiez ce lien : '+e(url)+'<br>Plus intéressé(e) ? Répondez simplement à cet e-mail pour laisser votre place à la personne suivante.</div>');
+  MailApp.sendEmail({to:x.email,name:'Billetterie SFX1',replyTo:Session.getActiveUser().getEmail()||SFX.ADMINS[0],subject:'SFX1 · Des places se sont libérées pour vous — '+c.title,htmlBody:html,inlineImages:{sfxlogo:logoImage_()},
+    body:'Bonjour '+x.first+', des places se sont libérées pour '+c.title+'. Réservez jusqu’à '+x.places+' place(s) avec votre lien personnel : '+url});
+  log_('ATT-'+id,'ATTENTE_LIEN',Session.getActiveUser().getEmail()+' → '+x.email);
+  return 'Lien envoyé à '+x.first+' '+x.last+' ('+x.email+').';}
+/** ADMIN : change le statut d'un inscrit (APPELE, A_RESERVE, PLUS_INTERESSE ou EN_ATTENTE). */
+function marquerAttente(id,status){admin_();id=Number(id);status=String(status||'');
+  if(![WAIT.CALLED,WAIT.BOOKED,WAIT.NO,WAIT.WAITING].includes(status))throw Error('Statut inconnu.');
+  const lock=adminLock_();let x;
+  try{x=attente_().find(y=>y.id===id);if(!x)throw Error('Inscrit introuvable.');
+    majAttente_(x.line,{status:status,note:(x.note?x.note+' · ':'')+status+' par '+Session.getActiveUser().getEmail()+' le '+dateTxt_(new Date())});SpreadsheetApp.flush();}finally{lock.releaseLock();}
+  viderCache_();log_('ATT-'+id,'ATTENTE_STATUT',status);
+  return x.first+' '+x.last+' : '+status.replace(/_/g,' ').toLowerCase()+'.';}
+/** ADMIN (menu) : efface toutes les données de la liste d'attente (RGPD, après l'événement). */
+function viderListeAttente(){admin_();const sh=ss_().getSheetByName(WAIT_SHEET);
+  if(!sh||sh.getLastRow()<2){const m='Liste d’attente déjà vide.';notifier_(m);return m;}
+  try{const ui=SpreadsheetApp.getUi();if(ui.alert('Effacer définitivement toute la liste d’attente ?',ui.ButtonSet.YES_NO)!==ui.Button.YES)return 'Annulé.';}catch(e){}
+  const n=sh.getLastRow()-1;sh.getRange(2,1,n,WAIT_HEADERS.length).clearContent();viderCache_();log_('ATTENTE','EFFACEMENT',n+' ligne(s)');
+  const m=n+' inscription(s) effacée(s).';notifier_(m);return m;}
 /* ---------------------------------------------------------------- STRIPE
  * Paiement par Stripe Checkout (page de paiement hébergée par Stripe : carte, Bancontact… selon les moyens
  * activés dans le tableau de bord Stripe). Clé dans la propriété du script STRIPE_SECRET_KEY : clé secrète
@@ -863,7 +974,9 @@ function planPartage(v){
 function lienPartagePlan(){admin_();let k=props_().getProperty('PLAN_PARTAGE_CLE');if(!k){k=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'').slice(0,8);props_().setProperty('PLAN_PARTAGE_CLE',k);}
   notifier_('Lien du plan de salle en direct (lecture seule, sans aucun nom) :\n\n'+PLAN_URL+k+'\n\nÀ copier et envoyer à l’organisateur. Pour couper l’accès : menu Billetterie SFX1 > Changer le lien de partage du plan.');return PLAN_URL+k;}
 function changerLienPartagePlan(){admin_();props_().deleteProperty('PLAN_PARTAGE_CLE');try{CacheService.getScriptCache().remove('SFX_PLAN_PARTAGE');}catch(e){}return lienPartagePlan();}
-function getConfig(){
+function getConfig(v){
+  // Lien personnel de la liste d'attente : état calculé sans cache pour ce seul code.
+  const code=codeAttente_(v&&v.code);if(code)return etatPublic_(code);
   // Mise en cache brève : réduit les lectures Sheets lors de pics de trafic.
   // Une réservation relit toujours les données réelles sous verrou.
   const cache=CacheService.getScriptCache(),key=PUBLIC_CACHE;
@@ -943,6 +1056,7 @@ function suivi_(){
   let rows;try{rows=data_();}catch(e){console.error('SUIVI: '+e.message);return;}
   try{tableauDeBord_(rows);}catch(e){console.error('TABLEAU_DE_BORD: '+e.message);}
   try{rafraichirAdministration_(rows);}catch(e){console.error('ADMINISTRATION: '+e.message);}
+  try{alerteAttente_(rows);}catch(e){console.error('ATTENTE: '+e.message);}
 }
 /** Compatibilité avec un ancien déclencheur éventuel. */
 function rafraichirSuiviDiffere_(){suivi_();}

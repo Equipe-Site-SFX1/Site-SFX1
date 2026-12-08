@@ -119,4 +119,42 @@ t('places invités : confirmation au bloqueur et à l’e-mail invité',()=>{
   try{const msg2=run(`reserverInvites({name:'Erreur',email:'',seats:['T5'],note:''})`);if(!/Aucun e-mail/.test(msg2))throw Error(msg2);
     const r5=sheets.RESERVATIONS.rows.find(x=>x[8]==='T5');if(!/^ERREUR: .*quota/.test(r5[COLMAIL]))throw Error(r5[COLMAIL]);}finally{ctx.MailApp.sendEmail=orig;}
   sheets.RESERVATIONS.rows=sheets.RESERVATIONS.rows.filter(x=>!/^INV-/.test(x[0])||!/^T[1-5]/.test(x[8]));delete cache.SFX_PUBLIC_STATE_V2;});
+t('liste d’attente (option B) : inscription, salle bloquée, alerte, lien personnel',()=>{
+  delete sheets.LISTE_ATTENTE;delete props.SFX_ATTENTE_LIBRES;delete cache.SFX_PUBLIC_STATE_V2;
+  const w={first:'Jean',last:'Martin',email:'jean@example.be',phone:'0471',count:2,pmr:0,consent:true};
+  // places encore disponibles : inscription refusée
+  eq(api('inscrireAttente',w).ok,false,'inscription avec places libres');
+  const garder=['C1','C2'],plein=['SFX-PLEIN001','', 'X','Y','x@y.be','',0,0,ALL().filter(x=>!ACCL.includes(x)&&!garder.includes(x)).join(', '),'',0,'INVITE','INVITE',''];
+  sheets.RESERVATIONS.rows.push(plein);delete cache.SFX_PUBLIC_STATE_V2;
+  // C1-C2 restent libres : pas de liste ; on les prend avec une réservation normale
+  const r0=api('reserver',Object.assign({},person,{email:'p0@example.be',count:2,mode:'SUR_PLACE'}));eq(r0.ok,true,r0.error);delete cache.SFX_PUBLIC_STATE_V2;
+  let c=api('getConfig').data;eq(c.remaining,0);eq(c.waitOpen,true,'formulaire liste d’attente');
+  eq(api('inscrireAttente',Object.assign({},w,{consent:false})).ok,false,'consentement obligatoire');
+  let a=api('inscrireAttente',w);eq(a.ok,true,a.error);eq(a.data.position,1);
+  const m0=mails.length;a=api('inscrireAttente',Object.assign({},w,{email:'luc@example.be',first:'Luc',count:1}));eq(a.data.position,2);
+  if(!/n° 2/.test(mails[m0].htmlBody))throw Error('mail inscription');
+  a=api('inscrireAttente',Object.assign({},w,{email:'JEAN@example.be'}));eq(a.data.deja,true);eq(a.data.position,1);
+  eq(sheets.LISTE_ATTENTE.rows.length,3,'2 inscrits + en-tête');
+  // alerte : état initial mémorisé sans e-mail
+  const m1=mails.length;run('alerteAttente_()');eq(mails.length,m1);
+  // désistement : la réservation r0 est annulée → 2 places libres, mais le public voit toujours « Complet »
+  const line=sheets.RESERVATIONS.rows.findIndex(x=>x[0]===r0.data.ref);sheets.RESERVATIONS.rows[line][12]='ANNULE';delete cache.SFX_PUBLIC_STATE_V2;
+  c=api('getConfig').data;eq(c.remaining,0,'public bloqué');eq(c.pmrRemaining,0);
+  const rb=api('reserver',Object.assign({},person,{email:'z@example.be',count:1,mode:'SUR_PLACE'}));eq(rb.ok,false);if(!/liste d’attente/.test(rb.error))throw Error(rb.error);
+  run('alerteAttente_()');eq(mails.length,m1+1,'alerte aux administrateurs');if(!/2 place\(s\) libre/.test(mails[m1].htmlBody)||!/anthony\.cipolla/.test(mails[m1].to))throw Error('alerte');
+  run('alerteAttente_()');eq(mails.length,m1+1,'pas de doublon d’alerte');
+  // lien personnel
+  const L=run('listeAttente()');eq(L.libres,2);eq(L.entries.map(x=>x.rank),[1,2]);
+  const m2=mails.length;run('envoyerLienAttente(1)');const code=sheets.LISTE_ATTENTE.rows[1][9];
+  if(!/^[A-Z0-9]{12}$/.test(code))throw Error('code '+code);if(mails[m2].to!=='jean@example.be'||mails[m2].htmlBody.indexOf('?attente='+code)<0)throw Error('mail lien');
+  c=api('getConfig',{code}).data;eq(c.invite.places,2);eq(c.remaining,2);eq(api('getConfig',{code:'AAAAAAAAAAAA'}).data.remaining,0);
+  eq(api('reserver',Object.assign({},person,{email:'jean@example.be',count:3,mode:'SUR_PLACE',code})).ok,false,'plus que demandé');
+  const r1=api('reserver',Object.assign({},person,{email:'jean@example.be',count:2,mode:'SUR_PLACE',code}));eq(r1.ok,true,r1.error);
+  eq(sheets.LISTE_ATTENTE.rows[1][8],'A_RESERVE');eq(sheets.LISTE_ATTENTE.rows[1][11],r1.data.ref);
+  eq(api('reserver',Object.assign({},person,{count:1,mode:'SUR_PLACE',code})).ok,false,'lien déjà utilisé');
+  // dernier inscrit retiré : la liste est vide, la vente publique reprend normalement
+  run('marquerAttente(2,"PLUS_INTERESSE")');delete cache.SFX_PUBLIC_STATE_V2;
+  c=api('getConfig').data;eq(c.remaining,0);eq(c.waitCount,0);
+  sheets.RESERVATIONS.rows=sheets.RESERVATIONS.rows.filter(x=>x[0]!=='SFX-PLEIN001'&&x[0]!==r0.data.ref&&x[0]!==r1.data.ref);delete sheets.LISTE_ATTENTE;delete cache.SFX_PUBLIC_STATE_V2;
+  eq(api('getConfig').data.waitOpen,false);});
 console.log(`\n${ok} réussi(s), ${ko} échec(s)`);process.exit(ko?1:0);

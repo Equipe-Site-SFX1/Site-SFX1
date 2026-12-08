@@ -125,6 +125,11 @@
     button:hover,.btn:hover{transform:translateY(-1px)}
     button:disabled{opacity:.68;cursor:wait;transform:none}
     .btn-soft{background:#f5e9ee;color:var(--wine);box-shadow:none}
+    .wait-box,.invite-box{margin:4px 0 18px;border-radius:16px;padding:15px 17px;font-size:14px;line-height:1.55}.wait-box[hidden],.invite-box[hidden],.consent[hidden],.pay-part[hidden]{display:none}
+    .wait-box{background:#fdecef;border:1px solid #f3c6d1;color:#5b2232}.wait-box strong{display:block;color:#8a0f2e;font-size:16px;margin-bottom:4px}
+    .invite-box{background:#ecfdf3;border:1px solid #b7e4c7;color:#14532d}.invite-box strong{display:block;font-size:16px;margin-bottom:2px}
+    .consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:#564f56;margin:14px 0 4px;font-weight:400}.consent input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--wine)}
+    .wait-rank{font-size:46px;font-weight:800;color:var(--wine);line-height:1;margin:6px 0}
     .stack{display:grid;gap:10px}.notice{background:#fbf4f6;border:1px solid #f0e2e7;border-radius:16px;padding:14px 15px;font-size:13px;line-height:1.55;color:#564f56}
     .error{display:none;margin-top:12px;padding:13px 14px;border-radius:14px;background:#fff1f2;color:#b91c1c;font-size:14px}.error.show{display:block}.error.info{background:#fef3c7;color:#7c2d12;font-weight:700;text-align:center;font-size:15px}
     .result{display:none;margin-top:16px;border-radius:18px;border:1px solid #dce8dd;background:#f8fcf8;padding:18px}.result.show{display:block}
@@ -194,6 +199,8 @@
             
             <div class="mini-card"><span>Tarif</span><strong id="miniPrice">8 €</strong></div>
           </div>
+          <div id="inviteBox" class="invite-box" role="status" hidden></div>
+          <div id="waitBox" class="wait-box" hidden><strong>Complet — liste d’attente</strong>Des places se libèrent parfois (désistements, paiements non finalisés). Inscrivez-vous : l’équipe de la Salle du Centre contacte les inscrits dans l’ordre d’inscription et leur envoie un lien personnel pour réserver. Aucun paiement maintenant.</div>
 
           
 
@@ -225,8 +232,8 @@
             </div>
           </div>
 
-          <label>Mode de paiement</label>
-          <div class="pay-grid">
+          <label class="pay-part">Mode de paiement</label>
+          <div class="pay-grid pay-part">
             <label class="pay-option active" id="modeSTRIPEBox">
               <input type="radio" name="mode" value="STRIPE" checked>
               <strong>Payer maintenant</strong>
@@ -244,11 +251,12 @@
             </label>
           </div>
 
-          <div class="price-row">
+          <div class="price-row pay-part">
             <div class="lbl">Total</div>
             <div class="price" id="total">8 €</div>
           </div>
 
+          <label class="consent" id="waitConsentRow" hidden><input type="checkbox" id="waitConsent"><span>J’accepte que mes coordonnées servent uniquement à me contacter pour cet événement si des places se libèrent. Elles seront effacées après l’événement.</span></label>
           <div class="stack">
             <button id="reserveBtn" onclick="submitReservation()" disabled title="Vérification des disponibilités en cours">Continuer vers le paiement</button>
           </div>
@@ -284,7 +292,7 @@
   </main>
 
 <script>
-const state={cfg:null};
+const state={cfg:null,wait:false,code:(function(){try{const c=String(new URLSearchParams(location.search).get('attente')||'').trim().toUpperCase();return /^[A-Z0-9]{12}$/.test(c)?c:'';}catch(e){return '';}})()};
 const STATUS_FR={PAYE:'Payée — places confirmées',ATTENTE_SUMUP:'En attente du paiement en ligne',ATTENTE_STRIPE:'En attente du paiement en ligne',A_PAYER_SUR_PLACE:'Places réservées — paiement sur place',ATTENTE_VIREMENT:'En attente de réception du virement',A_VERIFIER:'Paiement en cours de vérification par l’école',EXPIRE:'Expirée (non payée dans le délai)',ANNULE:'Annulée'};
 function eur(n){const v=Number(n||0);return (Number.isInteger(v)?String(v):v.toFixed(2).replace('.',','))+' €';}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));}
@@ -310,7 +318,7 @@ function wireModes(){
   }))
 }
 function selectMode(mode){const radio=document.querySelector('input[name="mode"][value="'+mode+'"]');if(radio){radio.checked=true;radio.dispatchEvent(new Event('change'));}}
-function updateButtonLabel(){const btn=byId('reserveBtn');if(btn.dataset.busy==='1')return;btn.textContent=currentMode()==='STRIPE'?'Continuer vers le paiement':'Confirmer ma réservation'}
+function updateButtonLabel(){const btn=byId('reserveBtn');if(btn.dataset.busy==='1')return;if(state.wait){btn.textContent='M’inscrire sur la liste d’attente';return;}btn.textContent=currentMode()==='STRIPE'?'Continuer vers le paiement':'Confirmer ma réservation'}
 function setError(msg,info){const el=byId('error'); el.classList.toggle('info',!!(msg&&info)); if(msg){el.textContent=msg; el.classList.add('show')} else {el.textContent=''; el.classList.remove('show')}}
 const SALE_TXT={BIENTOT:['Bientôt','La vente des billets n’est pas encore ouverte. Revenez bientôt !'],TERMINE:['Terminée','La vente des billets est terminée. Merci pour votre intérêt !'],FERME:['Fermée','Les réservations sont actuellement fermées.']};
 function formatDateBelge(value){
@@ -345,9 +353,21 @@ function renderConfig(cfg){
   ['STRIPE','VIREMENT','SUR_PLACE'].forEach(m=>{const box=byId('mode'+m+'Box');box.hidden=!modes[m];box.querySelector('input').disabled=!modes[m];});
   if(offered.length&&!modes[currentMode()])selectMode(offered[0]);
   const btn=byId('reserveBtn');
+  // Liste d'attente : quand c'est complet (ou que des inscrits attendent), le formulaire sert à s'inscrire.
+  const inv=cfg.invite||null;
+  state.wait=!!(s.open&&remaining<1&&cfg.waitOpen&&!inv);
+  byId('waitBox').hidden=!state.wait;byId('waitConsentRow').hidden=!state.wait;
+  document.querySelectorAll('.pay-part').forEach(el=>{el.hidden=state.wait;});
+  const ib=byId('inviteBox');
+  if(inv){ib.hidden=false;ib.innerHTML='<strong>Bonjour '+esc(inv.first)+', des places se sont libérées pour vous !</strong>Vous pouvez réserver jusqu’à '+Number(inv.places)+' place(s) avec ce lien personnel.';
+    Array.from(byId('count').options).forEach(o=>{o.disabled=Number(o.value)>Number(inv.places);});if(Number(byId('count').value)>Number(inv.places))byId('count').value=String(inv.places);}
+  else ib.hidden=true;
+  if(state.wait){btn.disabled=false;btn.title='';setError('');updateButtonLabel();
+    if(cfg.inviteError)setError(cfg.inviteError,true);return;}
   btn.disabled=(!s.open || remaining<1 || !offered.length);
   btn.title=!s.open?closed[1]:(remaining<1?'Complet':(!offered.length?'Aucun mode de paiement disponible':''));
-  if(!s.open)setError(closed[1],true);
+  if(cfg.inviteError)setError(cfg.inviteError,true);
+  else if(!s.open)setError(closed[1],true);
   else if(remaining<1)setError('Toutes les places ont été réservées.');
   else if(!offered.length)setError('Les réservations en ligne sont momentanément indisponibles. Réessayez plus tard ou contactez l’école.');
   updateTotal();
@@ -374,15 +394,32 @@ function loadConfig(){
       try{setError('');renderConfig(cfg);}catch(e){fail('Affichage impossible : '+e.message);}
     }).withFailureHandler(function(e){
       fail('Impossible de charger les disponibilités : '+(e&&e.message?e.message:'erreur serveur'));
-    }).getConfig();
+    }).getConfig(state.code?{code:state.code}:null);
   }catch(e){fail('Initialisation impossible : '+e.message);}
+}
+function submitAttente(){
+  const btn=byId('reserveBtn');if(btn.dataset.busy==='1')return;
+  const payload={last:byId('last').value.trim(),first:byId('first').value.trim(),email:byId('email').value.trim(),phone:byId('phone').value.trim(),count:Number(byId('count').value||1),pmr:Number(byId('pmr').value||0),consent:byId('waitConsent').checked};
+  if(payload.last.length<2||payload.first.length<2||!payload.email){setError('Complétez votre nom, prénom et e-mail.');return;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)){setError('Indiquez une adresse e-mail valide.');return;}
+  if(payload.pmr>payload.count){setError('Le nombre de personnes PMR ne peut pas dépasser le nombre de places.');return;}
+  if(!payload.consent){setError('Cochez la case d’accord pour vous inscrire sur la liste d’attente.');return;}
+  btn.dataset.busy='1';btn.disabled=true;btn.textContent='Inscription…';
+  const done=()=>{btn.dataset.busy='';btn.disabled=false;updateButtonLabel();};
+  google.script.run.withSuccessHandler(r=>{done();setError('');
+    ['last','first','email','phone'].forEach(id=>byId(id).value='');byId('waitConsent').checked=false;
+    const box=byId('result');box.classList.add('show');
+    box.innerHTML='<p style="margin:0;font-weight:700;color:#14532d">✓ '+(r&&r.deja?'Vous étiez déjà inscrit(e) sur la liste d’attente.':'Inscription enregistrée pour '+esc(r.places)+' place(s).')+'</p><div class="wait-rank">n° '+esc(r.position)+'</div><p style="margin:0">Votre position sur la liste d’attente. '+(r&&r.deja?'':'Un e-mail de confirmation vous a été envoyé. ')+'Si des places se libèrent, vous recevrez un lien personnel pour réserver. L’inscription ne garantit pas de place.</p>';
+    box.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }).withFailureHandler(e=>{done();setError(e&&e.message?e.message:'Inscription impossible pour le moment.');}).inscrireAttente(payload);
 }
 function submitReservation(){
   setError('');
+  if(state.wait){submitAttente();return;}
   const btn=byId('reserveBtn');
   if(btn.dataset.busy==='1')return;
   const mode=currentMode();
-  const payload={last:byId('last').value.trim(),first:byId('first').value.trim(),email:byId('email').value.trim(),phone:byId('phone').value.trim(),count:Number(byId('count').value||1),pmr:Number(byId('pmr').value||0),mode};
+  const payload={last:byId('last').value.trim(),first:byId('first').value.trim(),email:byId('email').value.trim(),phone:byId('phone').value.trim(),count:Number(byId('count').value||1),pmr:Number(byId('pmr').value||0),mode,code:state.code||''};
   if(!state.cfg){setError('Les disponibilités ne sont pas chargées : réservation impossible pour le moment.');return;}
   if(payload.last.length<2||payload.first.length<2||!payload.email){setError('Complétez votre nom, prénom et e-mail.');return;}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)){setError('Indiquez une adresse e-mail valide.');return;}
@@ -412,6 +449,7 @@ function submitReservation(){
     if(!res||!res.ref){if(confirmationWindow&&!confirmationWindow.closed){try{confirmationWindow.close()}catch(err){}}
       setError('Réponse inattendue du serveur. Vérifiez votre boîte e-mail avant de réessayer, une réservation a pu être enregistrée.');loadConfig();return;}
     ['last','first','email','phone'].forEach(id=>byId(id).value='');
+    if(state.code){state.code='';try{history.replaceState(null,'',location.pathname);}catch(err){}}
     if(redirectToPay&&/^https:\/\//i.test(String(res.paymentUrl||''))){btn.disabled=true;btn.textContent='Redirection vers le paiement…';window.location.href=res.paymentUrl;return;}
     showReservationResult(res,confirmationWindow);
     loadConfig();

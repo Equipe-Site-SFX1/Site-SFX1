@@ -22,6 +22,9 @@
     .salestate{font-weight:800;padding:7px 12px;border-radius:999px}.salestate.on{background:#dcfce7;color:#166534}.salestate.off{background:#fee2e2;color:#991b1b}.salestate.unk{background:#f1f1f3;color:#555}.salestate.soon{background:#fef3c7;color:#92400e}button:disabled{opacity:.45;cursor:default}
     .paymodes{font-size:13px;color:#6f6770}.paymodes b{color:var(--dark)}
     .small{font-size:12px;color:#6f6770} .message{margin:10px 0 0;color:#166534;font-weight:700}
+    .waitcard{grid-column:1/-1}.waitkpi{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 12px}.waitkpi div{background:#f6eef1;border-radius:12px;padding:9px 14px;font-size:12px;color:#6f6770;font-weight:700}.waitkpi b{font-size:20px;color:var(--dark);margin-right:5px}.waitkpi .free{background:#dcfce7}.waitkpi .free b{color:#166534}
+    .witem{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;margin:8px 0}.witem.done{opacity:.55}.wrank{font-size:22px;font-weight:800;color:var(--wine);text-align:center}.wacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.wacts button{padding:8px 11px;font-size:12px}
+    .badge.wa{background:#f1f1f3;color:#555}.badge.ws{background:#fef3c7;color:#92400e}.badge.wc{background:#dbeafe;color:#1e40af}.badge.wb{background:#dcfce7;color:#166534}.badge.wn{background:#fee2e2;color:#991b1b}
     @media (max-width:960px){main{grid-template-columns:1fr}}
   </style>
 </head>
@@ -71,6 +74,13 @@
       <p class="small">Vert = libre · Rouge = réservé · Jaune = invités · Violet = accompagnants PMR · Bleu = emplacement PMR.</p>
       <div class="mapwrap"><div class="stage">SCÈNE</div><div id="seatMap">Chargement…</div></div>
     </section>
+    <section class="card waitcard">
+      <div class="row"><h3 style="margin:0;color:#7c1930">Liste d’attente</h3><div class="topbar" style="margin:0"><button class="secondary" onclick="loadWait()">Actualiser</button><button class="secondary" onclick="exportWait()">Exporter la liste (CSV)</button></div></div>
+      <p class="small">Tant qu’au moins une personne est « en attente », « lien envoyé » ou « appelée », la billetterie publique reste « Complet ». Les places libérées ne sont réservables qu’avec le lien personnel envoyé ci-dessous (dans l’ordre des inscriptions). Vous recevez un e-mail d’alerte quand des places se libèrent.</p>
+      <div id="waitKpi" class="waitkpi"></div>
+      <div id="waitMsg" class="message"></div>
+      <div id="waitList">Chargement…</div>
+    </section>
   </main>
 <script>
 let dashboard={entries:[],seatMap:null};
@@ -119,7 +129,32 @@ function blockGuests(){const l=[...sel],name=document.getElementById('guestName'
 function releaseGuests(ref,all){const l=all?[]:[...(guestSel[ref]||[])];if(!all&&!l.length)return;
   if(!confirm(all?'Remettre en vente TOUTES les places invités de '+ref+' ?':'Remettre en vente '+l.join(', ')+' ?'))return;
   setMsg('Remise en vente…');google.script.run.withSuccessHandler(m=>{delete guestSel[ref];setMsg(m);reload();}).withFailureHandler(e=>setMsg(e&&e.message?e.message:'Erreur serveur',true)).libererInvites(ref,l);}
-function reload(){document.getElementById('entries').textContent='Chargement…';document.getElementById('seatMap').textContent='Chargement…';
+let waitData={entries:[],libres:0};
+const WAIT_LABEL={EN_ATTENTE:['En attente','wa'],LIEN_ENVOYE:['Lien envoyé','ws'],APPELE:['Appelé(e)','wc'],A_RESERVE:['A réservé','wb'],PLUS_INTERESSE:['Plus intéressé(e)','wn']};
+const WAIT_ACTIFS=['EN_ATTENTE','LIEN_ENVOYE','APPELE'];
+function waitMsg(t,err){const el=document.getElementById('waitMsg');el.textContent=t||'';el.style.color=err?'#b91c1c':'#166534';}
+function loadWait(){google.script.run.withSuccessHandler(d=>{waitData=d||{entries:[],libres:0};renderWait();}).withFailureHandler(e=>{document.getElementById('waitList').textContent=e&&e.message?e.message:'Erreur serveur';}).listeAttente();}
+function renderWait(){const E=waitData.entries||[],act=E.filter(x=>WAIT_ACTIFS.includes(x.status));
+  document.getElementById('waitKpi').innerHTML=`<div><b>${act.length}</b>en attente</div><div><b>${act.reduce((t,x)=>t+Number(x.places||0),0)}</b>places demandées</div><div class="free"><b>${Number(waitData.libres)||0}</b>places libres</div>`;
+  if(!E.length){document.getElementById('waitList').innerHTML='<p class="small">Personne n’est inscrit sur la liste d’attente.</p>';return;}
+  const libres=Number(waitData.libres)||0;
+  document.getElementById('waitList').innerHTML=E.map(x=>{const l=WAIT_LABEL[x.status]||[x.status,'wa'],on=WAIT_ACTIFS.includes(x.status),b=(lab,fn,cls)=>`<button class="${cls||''}" data-id="${x.id}" onclick="${fn}(this.dataset.id)">${lab}</button>`;
+    const acts=on?[b(x.status==='EN_ATTENTE'?'✉ Envoyer le lien de réservation':'✉ Renvoyer le lien','sendWaitLink'),x.status!=='APPELE'?b('☎ Appelé(e)','waitCalled','secondary'):'',b('✓ A réservé','waitBooked','secondary'),b('✕ Plus intéressé(e)','waitNo','secondary')]:[b('Remettre en attente','waitBack','secondary')];
+    return `<div class="witem ${on?'':'done'}"><div class="wrank">${on?x.rank:'–'}</div><div><div class="row"><div><strong>${esc(x.name)}</strong> · ${Number(x.places)} place(s)${x.pmr?' dont '+Number(x.pmr)+' PMR':''} ${on&&Number(x.places)<=libres?'<span class="badge ok">✔ places suffisantes</span>':''}</div><span class="badge ${l[1]}">${esc(l[0])}</span></div>
+      <div class="meta">${esc(x.email)}${x.phone?' · '+esc(x.phone):''} · inscrit(e) le ${esc(x.date)}${x.sent?' · lien envoyé le '+esc(x.sent):''}${x.ref?' · réservation '+esc(x.ref):''}</div>
+      <div class="wacts">${acts.join('')}</div></div></div>`;}).join('');}
+function waitRun(fn,args,okMsg){waitMsg('Traitement…');google.script.run.withSuccessHandler(m=>{waitMsg(m||okMsg);loadWait();}).withFailureHandler(e=>waitMsg(e&&e.message?e.message:'Erreur serveur',true))[fn](...args);}
+function waitEntry(id){return (waitData.entries||[]).find(x=>String(x.id)===String(id))||{name:''};}
+function sendWaitLink(id){const x=waitEntry(id);if(!confirm('Envoyer à '+x.name+' ('+x.email+') le lien personnel pour réserver jusqu’à '+x.places+' place(s) ?'))return;waitRun('envoyerLienAttente',[id]);}
+function waitCalled(id){waitRun('marquerAttente',[id,'APPELE']);}
+function waitBooked(id){waitRun('marquerAttente',[id,'A_RESERVE']);}
+function waitNo(id){if(!confirm('Retirer '+waitEntry(id).name+' de la liste d’attente (plus intéressé·e) ?'))return;waitRun('marquerAttente',[id,'PLUS_INTERESSE']);}
+function waitBack(id){waitRun('marquerAttente',[id,'EN_ATTENTE']);}
+function exportWait(){const E=waitData.entries||[];if(!E.length){alert('Liste d’attente vide.');return;}
+  const rows=E.map(x=>({Rang:x.rank||'',Nom:x.name,Email:x.email,Telephone:x.phone,Places:x.places,PMR:x.pmr,Statut:x.status,Inscrit_le:x.date,Lien_envoye_le:x.sent,Reservation:x.ref}));
+  const h=Object.keys(rows[0]),csv='\ufeff'+[h.join(';')].concat(rows.map(r=>h.map(k=>csvCell(r[k])).join(';'))).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='liste_attente_billetterie_sfx1.csv';document.body.appendChild(a);a.click();a.remove();}
+function reload(){loadWait();document.getElementById('entries').textContent='Chargement…';document.getElementById('seatMap').textContent='Chargement…';
   google.script.run.withSuccessHandler(data=>{
     if(!data||!Array.isArray(data.entries)){const m='Réponse vide du serveur (getAdminDashboard). Consultez Exécutions dans Apps Script.';document.getElementById('entries').textContent=m;document.getElementById('seatMap').textContent='';setMsg(m,true);return;}
     try{dashboard=data;renderSale(data.sale);renderPayModes(data.payModes);renderEntries();renderMap(data.seatMap);[...sel].forEach(x=>{if(!isFreeNow(x))sel.delete(x);});renderSel();renderMap(data.seatMap);}catch(e){setMsg('Erreur d’affichage : '+e.message,true);}
