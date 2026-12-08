@@ -169,7 +169,19 @@ footer svg{height:56px;width:auto;color:#fff}
 .box h3{font-size:clamp(30px,4vw,42px);margin:12px 0 4px}
 .box .sub{font-size:19px;color:var(--mute);margin:0 0 18px;font-family:"Inter Tight",sans-serif}
 .box dl{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;margin:20px 0 26px;padding:18px 0;border-block:1px solid var(--line)}
+.box dl[hidden]{display:none}
 .box dt{font-weight:600}.box dd{margin:0;color:var(--mute)}
+.picks{display:grid;gap:10px;margin-top:20px}
+.pick{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;background:#fff;transition:border-color .2s,background .2s}
+.pick:hover{border-color:var(--red);background:var(--stone)}
+.pick:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.pick .d{font-family:"Inter Tight",sans-serif;font-size:30px;font-weight:600;line-height:1;text-align:center}
+.pick .d small{display:block;font-size:12px;font-weight:500;color:var(--mute);margin-top:4px;font-family:"Inter",sans-serif}
+.pick b{display:block;font-family:"Inter Tight",sans-serif;font-size:19px}
+.pick span.m{display:block;color:var(--mute);font-size:14px}
+.pick .go{color:var(--red);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+.pick .go svg{width:18px;height:18px;flex:none}
+@media (max-width:520px){.pick{grid-template-columns:52px minmax(0,1fr)}.pick .go{grid-column:2}}
 .x{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:22px;line-height:1}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--night);color:#fff;padding:12px 18px;border-radius:4px;z-index:70;display:none;max-width:90vw;font-size:15px}
 .rv{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}.rv.in{opacity:1;transform:none}
@@ -383,17 +395,28 @@ renderCal();renderList();
 let back=null;
 function open(id){const s=byId(id);if(!s)return;back=document.activeElement;
   $('mG').textContent=G[s.g];$('mT').textContent=s.t;$('mS').textContent=s.sub||'';$('mD').textContent=s.x;
-  $('mDl').innerHTML=`<dt>Date</dt><dd>${fDay(s.d)}</dd><dt>Heure</dt><dd>${fHour(s.d)}</dd>${s.dur?`<dt>Durée</dt><dd>${s.dur}</dd>`:''}<dt>Tarif</dt><dd>${s.p||'Voir la billetterie'}</dd>`;
+  $('mDl').hidden=false;$('mDl').innerHTML=`<dt>Date</dt><dd>${fDay(s.d)}</dd><dt>Heure</dt><dd>${fHour(s.d)}</dd>${s.dur?`<dt>Durée</dt><dd>${s.dur}</dd>`:''}<dt>Tarif</dt><dd>${s.p||'Voir la billetterie'}</dd>`;
   $('mB').innerHTML=book(s,'Réserver maintenant');$('modal').classList.add('on');$('mX').focus()}
 const close=()=>{$('modal').classList.remove('on');back?.focus?.()};
 $('mX').onclick=close;$('modal').onclick=e=>{if(e.target.id==='modal')close()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close();if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')&&e.target.tagName!=='BUTTON'){e.preventDefault();open(e.target.dataset.open)}});
 document.addEventListener('click',e=>{
   const bk=e.target.closest('.book');
+  if(bk&&bk.dataset.choose){e.preventDefault();choose();return}
   if(bk&&bk.getAttribute('href')==='#'){e.preventDefault();const t=$('toast');t.textContent='Les réservations pour ce spectacle ouvriront bientôt.';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500);return}
   if(bk)return;
   const o=e.target.closest('[data-open]');if(o)open(o.dataset.open)});
-document.querySelectorAll('a.book[data-book]').forEach(a=>{const u=href(null);a.href=u;if(u!=='#'){a.target='_blank';a.rel='noopener'}});
+/* Boutons « Réserver » généraux : choix du spectacle quand plusieurs sont réservables */
+const BOOKABLE=UP.filter(s=>s.url&&s.st!=='sold');
+function choose(){back=document.activeElement;
+  $('mG').textContent='Réserver';$('mT').textContent='Quel spectacle ?';$('mS').textContent='';
+  $('mD').textContent='Choisissez le spectacle : la billetterie s’ouvre dans un nouvel onglet.';$('mDl').innerHTML='';$('mDl').hidden=true;
+  $('mB').innerHTML='<div class="picks">'+BOOKABLE.map(s=>`<a class="pick" href="${s.url}" target="_blank" rel="noopener"><span class="d">${D(s.d).getDate()}<small>${D(s.d).toLocaleDateString('fr-BE',{month:'short'})}</small></span><span><b>${s.t}</b><span class="m">${s.sub?s.sub+' · ':''}${fDay(s.d)} · ${fHour(s.d)}</span></span><span class="go">Réserver ${ARR}</span></a>`).join('')+'</div>';
+  $('modal').classList.add('on');$('mX').focus()}
+$('mB').addEventListener('click',e=>{if(e.target.closest('.pick'))setTimeout(close,100)});
+document.querySelectorAll('a.book[data-book]').forEach(a=>{
+  if(BOOKABLE.length>1){a.href='#reserver';a.dataset.choose='1';return}
+  const u=href(null);a.href=u;if(u!=='#'){a.target='_blank';a.rel='noopener'}});
 
 /* apparitions */
 const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target)}}),{threshold:.15}):null;
