@@ -763,22 +763,29 @@ function reserverInvites(v){admin_();v=v||{};
   const sent=mailInvites_(ref,who);
   return (seats.length+slots.length)+' place(s) bloquée(s) pour « '+name+' » ('+ref+').'+(sent.length?' Confirmation envoyée à : '+sent.join(', ')+'.':' Aucun e-mail de confirmation n’a pu être envoyé (voir la colonne e-mail).');}
 /** Remet en vente des sièges invités : la liste donnée, ou tous si la liste est vide. */
-function libererInvites(ref,list){admin_();ref=String(ref||'').trim();
+function libererInvites(ref,list){return retirerSieges_(ref,list,true);}
+/** DÉSISTEMENT — libère tout ou partie des places d'une réservation PAYÉE (le spectateur ne vient plus).
+ * Les places retournent en vente (ou à la liste d'attente). Le remboursement éventuel se fait à la main (Stripe, virement…). */
+function desisterReservation(ref,list){return retirerSieges_(ref,list,false);}
+function retirerSieges_(ref,list,invites){admin_();ref=String(ref||'').trim();
   const pick=new Set((list||[]).map(x=>String(x).trim().toUpperCase()).filter(Boolean));
   const lock=adminLock_();let msg;
-  try{const rows=data_(),idx=rows.findIndex(r=>String(r[C.REF])===ref);if(idx<0)throw Error('Réservation invités introuvable.');const r=rows[idx];
-    if(String(r[C.STATUS])!==STATUS.GUEST)throw Error('Cette réservation n’est pas (ou plus) une réservation invités active.');
+  try{const rows=data_(),idx=rows.findIndex(r=>String(r[C.REF])===ref);if(idx<0)throw Error(invites?'Réservation invités introuvable.':'Réservation introuvable.');const r=rows[idx];
+    if(invites&&String(r[C.STATUS])!==STATUS.GUEST)throw Error('Cette réservation n’est pas (ou plus) une réservation invités active.');
+    if(!invites&&String(r[C.STATUS])!==STATUS.PAID)throw Error('Le désistement concerne les réservations payées. Pour une réservation en attente de paiement, utilisez « Libérer les places ».');
     const seats=seatList_(r[C.SEATS]),slots=seatList_(r[C.PMRSLOTS]),all=!pick.size;
     const freeS=all?seats:seats.filter(s=>pick.has(s)),freeP=all?slots:slots.filter(s=>pick.has(s));
     if(!freeS.length&&!freeP.length)throw Error('Aucun des sièges sélectionnés n’appartient à cette réservation.');
     const keepS=seats.filter(s=>freeS.indexOf(s)<0),keepP=slots.filter(s=>freeP.indexOf(s)<0);
     const line=idx+2,sh=sheet_(SFX.SHEET),who=Session.getActiveUser().getEmail(),freed=freeS.concat(freeP).join(', ');
-    const trace=String(r[C.NOTE]||'')+' · Remis en vente par '+who+' le '+dateTxt_(new Date())+' : '+freed;
+    const trace=String(r[C.NOTE]||'')+(invites?' · Remis en vente par ':' · DÉSISTEMENT enregistré par ')+who+' le '+dateTxt_(new Date())+' : '+freed+(invites?'':' (remboursement éventuel à faire manuellement)');
     if(!keepS.length&&!keepP.length){sh.getRange(line,C.STATUS+1).setValue(STATUS.CANCEL);}
     else{sh.getRange(line,C.SEATS+1).setValue(keepS.join(', '));sh.getRange(line,C.PMRSLOTS+1).setValue(keepP.join(', '));
       sh.getRange(line,C.COUNT+1).setValue(keepS.length+keepP.length);sh.getRange(line,C.PMR+1).setValue(keepP.length);}
-    sh.getRange(line,C.NOTE+1).setValue(cellText_(trace));SpreadsheetApp.flush();log_(ref,'INVITES_REMIS_EN_VENTE',who+' · '+freed);
-    msg=(freeS.length+freeP.length)+' place(s) remise(s) en vente : '+freed+(keepS.length+keepP.length?' · '+(keepS.length+keepP.length)+' place(s) invités conservée(s).':' · réservation invités clôturée.');
+    sh.getRange(line,C.NOTE+1).setValue(cellText_(trace));SpreadsheetApp.flush();log_(ref,invites?'INVITES_REMIS_EN_VENTE':'DESISTEMENT',who+' · '+freed);
+    const n=freeS.length+freeP.length,k=keepS.length+keepP.length;
+    msg=invites?n+' place(s) remise(s) en vente : '+freed+(k?' · '+k+' place(s) invités conservée(s).':' · réservation invités clôturée.')
+      :'Désistement : '+n+' place(s) libérée(s) ('+freed+')'+(k?' · '+k+' place(s) conservée(s) pour '+ref+'.':' · réservation '+ref+' annulée.')+' Remboursement éventuel à faire manuellement'+(String(r[C.MODE])==='STRIPE'?' dans Stripe (Paiements > Rembourser).':'.')+' Aucun e-mail n’est envoyé au spectateur.'+(attenteActive_().length?' Des personnes sont sur la liste d’attente : envoyez-leur le lien.':'');
   }finally{lock.releaseLock();}
   viderCache_();
   return msg;}

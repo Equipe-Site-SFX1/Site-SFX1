@@ -157,4 +157,13 @@ t('liste d’attente (option B) : inscription, salle bloquée, alerte, lien pers
   c=api('getConfig').data;eq(c.remaining,0);eq(c.waitCount,0);
   sheets.RESERVATIONS.rows=sheets.RESERVATIONS.rows.filter(x=>x[0]!=='SFX-PLEIN001'&&x[0]!==r0.data.ref&&x[0]!==r1.data.ref);delete sheets.LISTE_ATTENTE;delete cache.SFX_PUBLIC_STATE_V2;
   eq(api('getConfig').data.waitOpen,false);});
+t('désistement d’une réservation payée : partiel puis total',()=>{delete cache.SFX_PUBLIC_STATE_V2;
+  const r=api('reserver',Object.assign({},person,{email:'d@example.be',count:3,mode:'SUR_PLACE'}));eq(r.ok,true,r.error);const ref=r.data.ref;
+  let err='';try{run(`desisterReservation('${ref}',[])`);}catch(e){err=e.message;}if(!/payées/.test(err))throw Error('non payée acceptée');
+  const R=()=>sheets.RESERVATIONS.rows.find(x=>x[0]===ref);R()[12]='PAYE';const seats=R()[8].split(', ');const before=api('getConfig').data.remaining;
+  const m=run(`desisterReservation('${ref}',['${seats[0]}'])`);if(!/1 place\(s\) libérée/.test(m))throw Error(m);
+  eq(R()[12],'PAYE');eq(R()[6],2);eq(R()[8],seats.slice(1).join(', '));if(!/DÉSISTEMENT/.test(R()[20]))throw Error('note');
+  delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.remaining,before+1);
+  run(`desisterReservation('${ref}',[])`);eq(R()[12],'ANNULE');delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.remaining,before+3);
+  if(!sheets.JOURNAL||!sheets.JOURNAL.rows.some(x=>x.indexOf('DESISTEMENT')>=0))console.log('    (journal non vérifié)');});
 console.log(`\n${ok} réussi(s), ${ko} échec(s)`);process.exit(ko?1:0);
