@@ -171,17 +171,25 @@ footer svg{height:56px;width:auto;color:#fff}
 .box dl{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;margin:20px 0 26px;padding:18px 0;border-block:1px solid var(--line)}
 .box dl[hidden]{display:none}
 .box dt{font-weight:600}.box dd{margin:0;color:var(--mute)}
-.picks{display:grid;gap:10px;margin-top:20px}
-.pick{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;background:#fff;transition:border-color .2s,background .2s}
-.pick:hover{border-color:var(--red);background:var(--stone)}
-.pick:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.pick .d{font-family:"Inter Tight",sans-serif;font-size:30px;font-weight:600;line-height:1;text-align:center}
-.pick .d small{display:block;font-size:12px;font-weight:500;color:var(--mute);margin-top:4px;font-family:"Inter",sans-serif}
-.pick b{display:block;font-family:"Inter Tight",sans-serif;font-size:19px}
-.pick span.m{display:block;color:var(--mute);font-size:14px}
-.pick .go{color:var(--red);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
-.pick .go svg{width:18px;height:18px;flex:none}
-@media (max-width:520px){.pick{grid-template-columns:52px minmax(0,1fr)}.pick .go{grid-column:2}}
+.picks{display:grid;gap:12px;margin-top:24px}
+.box.ch{background:radial-gradient(ellipse at 15% 0%,#c9935a40,transparent 55%),radial-gradient(ellipse at 100% 100%,#98052b55,transparent 60%),var(--night);color:#f5efe8;border:1px solid #c9935a40;box-shadow:0 30px 80px #000a}
+.box.ch .tag{background:transparent;color:var(--wood);border:1px solid #c9935a80;letter-spacing:.12em;text-transform:uppercase;font-size:11px;padding:4px 10px;border-radius:999px}
+.box.ch h3{color:#fff}
+.box.ch #mD{color:#cfc3b8}
+.box.ch .x{background:transparent;color:#fff;border-color:#ffffff40}
+.box.ch .x:hover{background:#ffffff14}
+.pick{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:18px;align-items:center;padding:14px 16px 14px 14px;border:1px solid #ffffff1f;border-radius:14px;color:#fff;text-decoration:none;background:linear-gradient(135deg,#ffffff12,#ffffff05);transition:border-color .25s,transform .25s,background .25s}
+.pick:hover{border-color:var(--wood);transform:translateY(-2px);background:linear-gradient(135deg,#c9935a26,#ffffff08)}
+.pick:focus-visible{outline:3px solid var(--wood);outline-offset:3px}
+.pick .d{font-family:"Inter Tight",sans-serif;font-size:32px;font-weight:600;line-height:1;text-align:center;background:linear-gradient(160deg,#b8093a,var(--red) 60%,#6e0320);color:#fff;border-radius:12px;padding:12px 4px 10px;box-shadow:0 8px 20px #98052b55}
+.pick .d small{display:block;font-size:11px;font-weight:600;color:#ffd9e2;margin-top:5px;font-family:"Inter",sans-serif;text-transform:uppercase;letter-spacing:.08em}
+.pick .g{display:block;color:var(--wood);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;margin-bottom:3px}
+.pick b{display:block;font-family:"Inter Tight",sans-serif;font-size:21px;letter-spacing:-.01em}
+.pick span.m{display:block;color:#cfc3b8;font-size:14px;margin-top:2px}
+.pick .go{background:var(--red);color:#fff;font-weight:600;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;transition:background .25s}
+.pick:hover .go{background:#b8093a}
+.pick .go svg{width:16px;height:16px;flex:none}
+@media (max-width:520px){.pick{grid-template-columns:60px minmax(0,1fr);gap:14px}.pick .d{font-size:26px}.pick .go{grid-column:2;justify-self:start;padding:8px 14px}}
 .x{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:22px;line-height:1}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--night);color:#fff;padding:12px 18px;border-radius:4px;z-index:70;display:none;max-width:90vw;font-size:15px}
 .rv{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}.rv.in{opacity:1;transform:none}
@@ -393,7 +401,7 @@ renderCal();renderList();
 
 /* fiche */
 let back=null;
-function open(id){const s=byId(id);if(!s)return;back=document.activeElement;
+function open(id){const s=byId(id);if(!s)return;back=document.activeElement;$('modal').firstElementChild.classList.remove('ch');
   $('mG').textContent=G[s.g];$('mT').textContent=s.t;$('mS').textContent=s.sub||'';$('mD').textContent=s.x;
   $('mDl').hidden=false;$('mDl').innerHTML=`<dt>Date</dt><dd>${fDay(s.d)}</dd><dt>Heure</dt><dd>${fHour(s.d)}</dd>${s.dur?`<dt>Durée</dt><dd>${s.dur}</dd>`:''}<dt>Tarif</dt><dd>${s.p||'Voir la billetterie'}</dd>`;
   $('mB').innerHTML=book(s,'Réserver maintenant');$('modal').classList.add('on');$('mX').focus()}
@@ -408,10 +416,10 @@ document.addEventListener('click',e=>{
   const o=e.target.closest('[data-open]');if(o)open(o.dataset.open)});
 /* Boutons « Réserver » généraux : choix du spectacle quand plusieurs sont réservables */
 const BOOKABLE=UP.filter(s=>s.url&&s.st!=='sold');
-function choose(){back=document.activeElement;
+function choose(){back=document.activeElement;$('modal').firstElementChild.classList.add('ch');
   $('mG').textContent='Réserver';$('mT').textContent='Quel spectacle ?';$('mS').textContent='';
   $('mD').textContent='Choisissez le spectacle : la billetterie s’ouvre dans un nouvel onglet.';$('mDl').innerHTML='';$('mDl').hidden=true;
-  $('mB').innerHTML='<div class="picks">'+BOOKABLE.map(s=>`<a class="pick" href="${s.url}" target="_blank" rel="noopener"><span class="d">${D(s.d).getDate()}<small>${D(s.d).toLocaleDateString('fr-BE',{month:'short'})}</small></span><span><b>${s.t}</b><span class="m">${s.sub?s.sub+' · ':''}${fDay(s.d)} · ${fHour(s.d)}</span></span><span class="go">Réserver ${ARR}</span></a>`).join('')+'</div>';
+  $('mB').innerHTML='<div class="picks">'+BOOKABLE.map(s=>`<a class="pick" href="${s.url}" target="_blank" rel="noopener"><span class="d">${D(s.d).getDate()}<small>${D(s.d).toLocaleDateString('fr-BE',{month:'short'})}</small></span><span><span class="g">${G[s.g]||''}</span><b>${s.t}</b><span class="m">${s.sub?s.sub+' · ':''}${fDay(s.d)} · <span style="white-space:nowrap">${fHour(s.d)}</span></span></span><span class="go">Réserver ${ARR}</span></a>`).join('')+'</div>';
   $('modal').classList.add('on');$('mX').focus()}
 $('mB').addEventListener('click',e=>{if(e.target.closest('.pick'))setTimeout(close,100)});
 document.querySelectorAll('a.book[data-book]').forEach(a=>{
