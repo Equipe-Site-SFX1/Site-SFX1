@@ -810,7 +810,7 @@ def p_404():
 def build():
     if OUT.exists(): shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    for d in ["css", "js", "fonts", "img", "icons", "documents", "videos", "admin", "formulaires"]:
+    for d in ["css", "js", "fonts", "img", "icons", "documents", "videos", "admin", "formulaires", "calendrier"]:
         if (SRC / d).exists(): shutil.copytree(SRC / d, OUT / d, ignore=shutil.ignore_patterns(".gitkeep"))
     if not SHOW_VID: PAGES.pop("videos.html", None)
     for fname, (title, desc, fn, cur) in PAGES.items():
