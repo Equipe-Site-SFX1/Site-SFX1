@@ -1,0 +1,41 @@
+<!doctype html>
+<!--
+  Calendrier public des activités : https://sfx1.org/calendrier/
+  Page autonome (copiée telle quelle par build.py, hors menu et hors sitemap tant qu'elle n'est pas annoncée).
+  Les activités, le style et le script viennent de Mon espace (https://monespace.sfx1.org, module calendrier) :
+  une seule source, rien à recopier ici. Seules les activités cochées « Visible au public » dans Mon espace
+  sont envoyées, et seulement quand l'interrupteur « Calendrier public » y est allumé (sinon : « indisponible »).
+  Avant de l'annoncer : retirer la balise « robots » ci-dessous et ajouter le lien dans le menu (build.py).
+-->
+<html lang="fr-BE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://monespace.sfx1.org; script-src https://monespace.sfx1.org; connect-src https://monespace.sfx1.org; font-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#7a0b22">
+<title>Calendrier des activités · Collège SFX1 Verviers</title>
+<meta name="description" content="Calendrier des activités du Collège Saint-François-Xavier I à Verviers : réunions, congés, examens, sorties et événements.">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="https://monespace.sfx1.org/assets/calendrier/calendrier.css">
+</head>
+<body>
+  <header id="appHeader">
+    <a href="/" aria-label="Retour au site sfx1.org"><img class="logo" alt="SFXun" src="/img/logo-sfxun.jpg" width="78" height="40"></a>
+    <nav class="cal-liens" aria-label="Liens">
+      <a href="/">← <span class="long">site </span>sfx1.org</a>
+    </nav>
+    <h1>Calendrier des Activités</h1>
+    <p>Année scolaire 2026-2027</p>
+    <div class="search-box">
+      <input type="search" id="searchInput" placeholder="🔍 Rechercher une activité, une date..." autocomplete="off" aria-label="Rechercher une activité">
+    </div>
+  </header>
+  <div id="loader" class="loader"><div class="spinner"></div>Chargement du calendrier en cours...</div>
+  <div id="activitiesList" class="activities-list"></div>
+  <div id="toast" class="toast" style="display:none" role="status" aria-live="polite"></div>
+<script type="application/json" id="cal-donnees" data-source="https://monespace.sfx1.org/calendrier/public.json">{}</script>
+<script src="https://monespace.sfx1.org/assets/calendrier/calendrier.js"></script>
+</body>
+</html>
