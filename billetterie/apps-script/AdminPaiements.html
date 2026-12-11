@@ -64,12 +64,13 @@
       <h3 style="margin-top:0;color:#7c1930">Plan de salle</h3>
       <div class="guestbox">
         <strong>Places invités</strong>
-        <p class="small" style="margin:6px 0 8px">Cliquez sur des sièges libres du plan (verts, violets ou emplacement PMR) pour les sélectionner. Cliquez sur un siège jaune pour le sélectionner en vue d’une remise en vente.</p>
+        <p class="small" style="margin:6px 0 8px">Cliquez sur des sièges libres du plan (verts, violets ou emplacement PMR) pour les sélectionner. Cliquez sur des sièges jaunes pour les remettre en vente, ou sur des sièges violets (accompagnants PMR) pour les ouvrir au public.</p>
         <div id="guestSel" class="small" style="margin-bottom:8px">Aucun siège sélectionné.</div>
         <input id="guestName" placeholder="Nom des invités (ex. Invités direction)">
         <input id="guestEmail" placeholder="E-mail (facultatif)">
         <input id="guestNote" placeholder="Remarque (facultatif)">
         <div class="topbar" style="margin:4px 0 0"><button onclick="blockGuests()">Bloquer pour invités</button><button class="secondary" onclick="clearSel()">Effacer la sélection</button></div>
+        <div id="selActs" class="topbar" style="margin:8px 0 0"></div>
       </div>
       <p class="small">Vert = libre · Rouge = réservé · Jaune = invités · Violet = accompagnants PMR · Bleu = emplacement PMR.</p>
       <div class="mapwrap"><div class="stage">SCÈNE</div><div id="seatMap">Chargement…</div></div>
@@ -105,7 +106,7 @@ function renderEntries(){const q=document.getElementById('search').value.toLower
   document.getElementById('entries').innerHTML=html||'Aucune réservation.';
   document.getElementById('countInfo').textContent=rows.length+' / '+(dashboard.entries||[]).length+' réservation(s) affichée(s)';}
 function seatCell(s){const free=s.kind==='free'||s.kind==='pmr_reserved',g=s.kind==='guest',on=free?sel.has(s.label):(g&&guestSel[s.guestRef]&&guestSel[s.guestRef].has(s.label));
-  const title=s.label+(s.reservedForPMR?' · accompagnant PMR':'')+(g?' · invités : '+s.guest:'');
+  const title=s.label+(s.reservedForPMR?' · accompagnant PMR':s.accOpen?' · accompagnant PMR ouvert au public':'')+(g?' · invités : '+s.guest:'');
   const click=free?`onclick="toggleSeat('${s.label}')"`:g?`onclick="toggleGuest('${esc(s.guestRef)}','${s.label}')"`:'';
   return `<div class="seat ${s.kind}${free||g?' click':''}${on?' sel':''}" title="${esc(title)}" aria-label="${esc(title)}" ${click}>${esc(s.number)}</div>`;}
 function pmrCell(p){const ref=p.guest?guestRefOf(p.label):'',free=!p.occupied,on=free?sel.has(p.label):(ref&&guestSel[ref]&&guestSel[ref].has(p.label));
@@ -121,7 +122,20 @@ function isFreeNow(label){const m=dashboard.seatMap;if(!m)return false;if(/^PMR/
 function toggleSeat(label){sel.has(label)?sel.delete(label):sel.add(label);renderMap(dashboard.seatMap);}
 function toggleGuest(ref,label){const g=guestSel[ref]=guestSel[ref]||new Set();g.has(label)?g.delete(label):g.add(label);renderMap(dashboard.seatMap);renderEntries();}
 function clearSel(){sel.clear();renderMap(dashboard.seatMap);}
-function renderSel(){const el=document.getElementById('guestSel');if(!el)return;const l=[...sel];el.innerHTML=l.length?'<strong>'+l.length+' sélectionné(s) :</strong> '+l.map(esc).join(', '):'Aucun siège sélectionné.';}
+function seatInfo(label){const m=dashboard.seatMap;if(!m)return null;for(const r of m.rows)for(const s of r.seats)if(s.label===label)return s;return null;}
+function guestPicked(){return [].concat(...Object.values(guestSel).map(g=>[...g]));}
+function renderSel(){const el=document.getElementById('guestSel');if(!el)return;const l=[...sel],g=guestPicked();
+  el.innerHTML=(l.length?'<strong>'+l.length+' sélectionné(s) :</strong> '+l.map(esc).join(', '):'Aucun siège libre sélectionné.')+(g.length?'<br><strong>Invités sélectionnés :</strong> '+g.map(esc).join(', '):'');
+  const acc=l.filter(x=>{const s=seatInfo(x);return s&&s.reservedForPMR;}),open=l.filter(x=>{const s=seatInfo(x);return s&&s.accOpen;}),a=[];
+  if(g.length)a.push(`<button onclick="releaseGuestSeats()">Remettre en vente les sièges invités (${g.length})</button>`);
+  if(acc.length)a.push(`<button onclick="accPMR(true)">Ouvrir au public les accompagnants PMR (${acc.length})</button>`);
+  if(open.length)a.push(`<button class="secondary" onclick="accPMR(false)">Réserver de nouveau aux PMR (${open.length})</button>`);
+  const box=document.getElementById('selActs');if(box)box.innerHTML=a.join('');}
+function releaseGuestSeats(){const g=guestPicked();if(!g.length)return;if(!confirm('Remettre en vente '+g.join(', ')+' ?'))return;
+  setMsg('Remise en vente…');google.script.run.withSuccessHandler(m=>{Object.keys(guestSel).forEach(k=>delete guestSel[k]);setMsg(m);reload();}).withFailureHandler(e=>setMsg(e&&e.message?e.message:'Erreur serveur',true)).libererSiegesInvites(g);}
+function accPMR(ouvrir){const l=[...sel].filter(x=>{const s=seatInfo(x);return s&&(ouvrir?s.reservedForPMR:s.accOpen);});if(!l.length)return;
+  if(!confirm(ouvrir?'Ouvrir au public les sièges accompagnants PMR '+l.join(', ')+' ?\n\nIls pourront être attribués à n’importe quel spectateur.':'Réserver de nouveau '+l.join(', ')+' aux accompagnants PMR ?'))return;
+  setMsg('Mise à jour du plan…');google.script.run.withSuccessHandler(m=>{l.forEach(x=>sel.delete(x));setMsg(m);reload();}).withFailureHandler(e=>setMsg(e&&e.message?e.message:'Erreur serveur',true)).accompagnantsPMR(l,ouvrir);}
 function guestChips(r){const g=guestSel[r.ref]||new Set();return String(r.seats||'').split(',').concat(String(r.spaces||'').split(',')).map(x=>x.trim()).filter(Boolean).map(x=>`<span class="chip ${r.status==='PAYE'?'pick':'guest'}${g.has(x)?' sel':''}" onclick="toggleGuest('${esc(r.ref)}','${esc(x)}')">${esc(x)}</span>`).join('');}
 function blockGuests(){const l=[...sel],name=document.getElementById('guestName').value.trim();if(!l.length){setMsg('Sélectionnez d’abord des sièges sur le plan.',true);return;}if(name.length<2){setMsg('Indiquez le nom des invités.',true);return;}
   setMsg('Blocage en cours…');google.script.run.withSuccessHandler(m=>{sel.clear();['guestName','guestEmail','guestNote'].forEach(id=>document.getElementById(id).value='');setMsg(m);reload();})

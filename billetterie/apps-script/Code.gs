@@ -109,8 +109,11 @@ const ROW_SIZE=(function(){const o={};SEAT_ROWS.forEach(x=>{o[x[1]]=(o[x[1]]||0)
 function isAcc_(id){return ACC_LEFT.includes(id)||ACC_RIGHT.includes(id);}
 function accLabels_(){return ACC_LEFT.concat(ACC_RIGHT).map(labelById_);}
 /** Sièges accompagnants remis en vente au public (étiquettes), selon l'heure du spectacle et les emplacements PMR réservés. */
+/** Accompagnants PMR ouverts au public à la main depuis le panneau admin (avant les 72 h / 24 h automatiques). */
+const ACC_MANUEL_KEY='SFX_ACC_OUVERTS';
+function accManuels_(){let l=[];try{l=JSON.parse(PropertiesService.getScriptProperties().getProperty(ACC_MANUEL_KEY)||'[]');}catch(e){}const ok=accLabels_();return new Set((Array.isArray(l)?l:[]).filter(x=>ok.indexOf(x)>=0));}
 function accLiberes_(busy,debut,now){
-  const out=new Set();if(!(debut instanceof Date)||isNaN(debut.getTime()))return out;
+  const out=accManuels_();if(!(debut instanceof Date)||isNaN(debut.getTime()))return out;
   const h=(debut.getTime()-(now||new Date()).getTime())/3600000;
   if(h<=24)accLabels_().forEach(l=>out.add(l));
   else if(h<=72&&!busy.pmr.size)ACC_LEFT.map(labelById_).forEach(l=>out.add(l));
@@ -764,6 +767,23 @@ function reserverInvites(v){admin_();v=v||{};
   return (seats.length+slots.length)+' place(s) bloquée(s) pour « '+name+' » ('+ref+').'+(sent.length?' Confirmation envoyée à : '+sent.join(', ')+'.':' Aucun e-mail de confirmation n’a pu être envoyé (voir la colonne e-mail).');}
 /** Remet en vente des sièges invités : la liste donnée, ou tous si la liste est vide. */
 function libererInvites(ref,list){return retirerSieges_(ref,list,true);}
+/** Ouvre au public (ou remet en réserve PMR) des sièges accompagnants PMR choisis sur le plan. */
+function accompagnantsPMR(list,ouvrir){admin_();const ok=accLabels_(),pick=(list||[]).map(x=>String(x).trim().toUpperCase()).filter(x=>ok.indexOf(x)>=0);
+  if(!pick.length)throw Error('Sélectionnez des sièges accompagnants PMR (violets) sur le plan.');
+  const lock=adminLock_();let msg;
+  try{const cur=accManuels_();pick.forEach(x=>ouvrir?cur.add(x):cur.delete(x));
+    PropertiesService.getScriptProperties().setProperty(ACC_MANUEL_KEY,JSON.stringify([...cur]));
+    const who=Session.getActiveUser().getEmail();log_('PLAN',ouvrir?'ACCOMPAGNANTS_OUVERTS':'ACCOMPAGNANTS_RESERVES',who+' · '+pick.join(', '));
+    msg=ouvrir?pick.length+' siège(s) accompagnant PMR ouvert(s) au public : '+pick.join(', ')+'.'
+      :pick.join(', ')+' : de nouveau réservé(s) aux accompagnants PMR (sauf s’ils sont déjà vendus ; la remise en vente automatique 72 h / 24 h avant reste active).';
+  }finally{lock.releaseLock();}
+  viderCache_();return msg;}
+/** Remet en vente des sièges invités choisis sur le plan, quelle que soit la réservation invités qui les bloque. */
+function libererSiegesInvites(list){admin_();const pick=(list||[]).map(x=>String(x).trim().toUpperCase()).filter(Boolean);
+  if(!pick.length)throw Error('Sélectionnez des sièges invités (jaunes) sur le plan.');
+  const par={};data_().forEach(r=>{if(String(r[C.STATUS])!==STATUS.GUEST)return;seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(x=>{if(pick.indexOf(x)>=0)(par[String(r[C.REF])]=par[String(r[C.REF])]||[]).push(x);});});
+  const refs=Object.keys(par);if(!refs.length)throw Error('Aucun de ces sièges n’est bloqué pour des invités.');
+  return refs.map(ref=>retirerSieges_(ref,par[ref],true)).join(' ');}
 /** DÉSISTEMENT — libère tout ou partie des places d'une réservation PAYÉE (le spectateur ne vient plus).
  * Les places retournent en vente (ou à la liste d'attente). Le remboursement éventuel se fait à la main (Stripe, virement…). */
 function desisterReservation(ref,list){return retirerSieges_(ref,list,false);}
@@ -899,7 +919,7 @@ function tableauDeBord_(rows){
 
 function seatMap_(rows){
   rows=rows||data_();
-  const busy=booked_(rows),guest={};let lib=new Set();try{lib=accLiberes_(busy,config_().debut);}catch(e){}
+  const busy=booked_(rows),guest={},manuels=accManuels_();let lib=new Set();try{lib=accLiberes_(busy,config_().debut);}catch(e){}
   rows.forEach(r=>{if(String(r[C.STATUS])===STATUS.GUEST)seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(s=>{guest[s]={ref:String(r[C.REF]),name:String(r[C.LAST])};});});
   const byRow={};
   SEAT_ROWS.forEach(x=>{
@@ -909,7 +929,7 @@ function seatMap_(rows){
     if(!byRow[x[1]])byRow[x[1]]=[];byRow[x[1]].push({
       id:x[0], row:x[1], number:x[2], label,
       occupied,
-      reservedForPMR,
+      reservedForPMR, accOpen: isAcc_(x[0]) && manuels.has(label),
       guest: guest[label]?guest[label].name:'', guestRef: guest[label]?guest[label].ref:'',
       kind: guest[label] ? 'guest' : occupied ? 'occupied' : (reservedForPMR ? 'pmr_reserved' : 'free')
     });

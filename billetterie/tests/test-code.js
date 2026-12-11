@@ -166,4 +166,17 @@ t('désistement d’une réservation payée : partiel puis total',()=>{delete ca
   delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.remaining,before+1);
   run(`desisterReservation('${ref}',[])`);eq(R()[12],'ANNULE');delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.remaining,before+3);
   if(!sheets.JOURNAL||!sheets.JOURNAL.rows.some(x=>x.indexOf('DESISTEMENT')>=0))console.log('    (journal non vérifié)');});
+t('plan admin : accompagnants PMR ouverts/réservés à la main, sièges invités remis en vente',()=>{delete cache.SFX_PUBLIC_STATE_V2;delete props.SFX_ACC_OUVERTS;
+  const acc=ACCL.slice(0,2),seat=l=>run('seatMap_()').rows.reduce((a,r)=>a.concat(r.seats),[]).find(x=>x.label===l);
+  if(!seat(acc[0]).reservedForPMR)throw Error('accompagnant non réservé au départ');const before=api('getConfig').data.remaining;
+  let err='';try{run(`accompagnantsPMR(['C5'],true)`);}catch(e){err=e.message;}if(!/violets/.test(err))throw Error('siège ordinaire accepté');
+  run(`accompagnantsPMR(${JSON.stringify(acc)},true)`);eq(seat(acc[0]).reservedForPMR,false);eq(seat(acc[0]).accOpen,true);
+  delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.remaining,before+2,'ouverts au public');
+  run(`accompagnantsPMR(['${acc[1]}'],false)`);eq(seat(acc[1]).reservedForPMR,true);delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.remaining,before+1);
+  run(`accompagnantsPMR(['${acc[0]}'],false)`);
+  run(`reserverInvites({name:'Bloc A',email:'',seats:['R1','R2'],note:''})`);run(`reserverInvites({name:'Bloc B',email:'',seats:['R3'],note:''})`);
+  const m=run(`libererSiegesInvites(['R2','R3'])`);if(!/R2/.test(m)||!/R3/.test(m))throw Error(m);
+  const gs=sheets.RESERVATIONS.rows.filter(r=>/Bloc/.test(r[2])||/Bloc/.test(r[3]));
+  eq(gs.map(r=>r[12]+':'+r[8]).sort().join('|'),['ANNULE:R3','INVITE:R1'].join('|'));
+  sheets.RESERVATIONS.rows=sheets.RESERVATIONS.rows.filter(r=>!gs.includes(r));delete cache.SFX_PUBLIC_STATE_V2;});
 console.log(`\n${ok} réussi(s), ${ko} échec(s)`);process.exit(ko?1:0);
