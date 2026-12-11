@@ -359,8 +359,9 @@ function renderConfig(cfg){
   byId('waitBox').hidden=!state.wait;byId('waitConsentRow').hidden=!state.wait;
   document.querySelectorAll('.pay-part').forEach(el=>{el.hidden=state.wait;});
   const ib=byId('inviteBox');
-  if(inv){ib.hidden=false;ib.innerHTML='<strong>Bonjour '+esc(inv.first)+', des places se sont libérées pour vous !</strong>Vous pouvez réserver jusqu’à '+Number(inv.places)+' place(s) avec ce lien personnel.';
-    Array.from(byId('count').options).forEach(o=>{o.disabled=Number(o.value)>Number(inv.places);});if(Number(byId('count').value)>Number(inv.places))byId('count').value=String(inv.places);}
+  if(inv){const maxi=Math.max(1,Math.min(Number(inv.places),remaining||Number(inv.places)));ib.hidden=false;
+    ib.innerHTML='<strong>Bonjour '+esc(inv.first)+', des places se sont libérées pour vous !</strong>'+(maxi<Number(inv.places)?'Pour l’instant, '+maxi+' place(s) sont disponibles sur les '+Number(inv.places)+' demandées : vous pouvez réserver jusqu’à '+maxi+' place(s) avec ce lien personnel.':'Vous pouvez réserver jusqu’à '+Number(inv.places)+' place(s) avec ce lien personnel.');
+    Array.from(byId('count').options).forEach(o=>{o.disabled=Number(o.value)>maxi;});if(Number(byId('count').value)>maxi)byId('count').value=String(maxi);}
   else ib.hidden=true;
   if(state.wait){btn.disabled=false;btn.title='';setError('');updateButtonLabel();
     if(cfg.inviteError)setError(cfg.inviteError,true);return;}

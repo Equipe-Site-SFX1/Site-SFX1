@@ -165,7 +165,11 @@ function renderWait(){const E=waitData.entries||[],act=E.filter(x=>WAIT_ACTIFS.i
       <div class="wacts">${acts.join('')}</div></div></div>`;}).join('');}
 function waitRun(fn,args,okMsg){waitMsg('Traitement…');google.script.run.withSuccessHandler(m=>{waitMsg(m||okMsg);loadWait();}).withFailureHandler(e=>waitMsg(e&&e.message?e.message:'Erreur serveur',true))[fn](...args);}
 function waitEntry(id){return (waitData.entries||[]).find(x=>String(x.id)===String(id))||{name:''};}
-function sendWaitLink(id){const x=waitEntry(id);if(!confirm('Envoyer à '+x.name+' ('+x.email+') le lien personnel pour réserver jusqu’à '+x.places+' place(s) ?'))return;waitRun('envoyerLienAttente',[id]);}
+function sendWaitLink(id){const x=waitEntry(id),l=Number(waitData.libres)||0;
+  const q=l<1?'Aucune place n’est libre pour l’instant : la personne ne pourra réserver qu’après une libération. Envoyer quand même le lien à '+x.name+' ?'
+    :l<x.places?'Seulement '+l+' place(s) libre(s) pour '+x.places+' demandée(s).\n\nEnvoyer à '+x.name+' ('+x.email+') le lien pour réserver jusqu’à '+l+' place(s) ? (Sinon : appelez-la, ou envoyez le lien à une personne suivante dont la demande tient dans les places libres.)'
+    :'Envoyer à '+x.name+' ('+x.email+') le lien personnel pour réserver jusqu’à '+x.places+' place(s) ?';
+  if(!confirm(q))return;waitRun('envoyerLienAttente',[id]);}
 function waitCalled(id){waitRun('marquerAttente',[id,'APPELE']);}
 function waitBooked(id){waitRun('marquerAttente',[id,'A_RESERVE']);}
 function waitNo(id){if(!confirm('Retirer '+waitEntry(id).name+' de la liste d’attente (plus intéressé·e) ?'))return;waitRun('marquerAttente',[id,'PLUS_INTERESSE']);}

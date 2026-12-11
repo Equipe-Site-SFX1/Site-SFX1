@@ -422,14 +422,15 @@ function envoyerLienAttente(id){admin_();id=Number(id);const lock=adminLock_();l
   try{x=attente_().find(y=>y.id===id);if(!x)throw Error('Inscrit introuvable.');if(!WAIT_ACTIVE.includes(x.status))throw Error('Cet inscrit n’est plus en attente ('+x.status+').');
     code=x.code||Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase();
     majAttente_(x.line,{status:WAIT.SENT,code:code,sent:new Date()});SpreadsheetApp.flush();}finally{lock.releaseLock();}
-  viderCache_();const c=config_(),e=safeText_,url=lienAttente_(code);
+  viderCache_();const c=config_(),e=safeText_,url=lienAttente_(code);let libres=x.places;try{const b=booked_(data_());libres=placesLibres_(b,accLiberes_(b,c.debut));}catch(err){}
+  const peu=libres>0&&libres<x.places,txt=peu?'<strong>'+libres+' place(s)</strong> (sur les '+x.places+' demandées : il n’y en a pas davantage pour l’instant)':'<strong>'+x.places+' place(s)</strong>';
   const html=mailLayout_('Liste d’attente','Des places se sont libérées !',
-    'Bonjour '+e(x.first)+', bonne nouvelle : vous pouvez maintenant réserver jusqu’à <strong>'+x.places+' place(s)</strong>. Ce lien vous est personnel ; les places sont attribuées dans l’ordre des réservations, ne tardez pas.',
+    'Bonjour '+e(x.first)+', bonne nouvelle : vous pouvez maintenant réserver jusqu’à '+txt+'. Ce lien vous est personnel ; les places sont attribuées dans l’ordre des réservations, ne tardez pas.',
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0 6px;margin:16px 0;">'+mailBox_('Événement',e(c.title))+mailBox_('Quand',e(mailDateFr_(c.date))+' · '+e(c.time))+mailBox_('Lieu',e(c.location))+'</table>'+
     '<p style="text-align:center;margin:22px 0;"><a href="'+e(url)+'" style="display:inline-block;background:#a50e2e;color:#fff;text-decoration:none;font-weight:800;padding:14px 26px;border-radius:999px;">Réserver mes places</a></p>',
     '<div style="font-size:12px;color:#746b73;">Si le bouton ne fonctionne pas, copiez ce lien : '+e(url)+'<br>Plus intéressé(e) ? Répondez simplement à cet e-mail pour laisser votre place à la personne suivante.</div>');
   MailApp.sendEmail({to:x.email,name:'Billetterie SFX1',replyTo:Session.getActiveUser().getEmail()||SFX.ADMINS[0],subject:'SFX1 · Des places se sont libérées pour vous — '+c.title,htmlBody:html,inlineImages:{sfxlogo:logoImage_()},
-    body:'Bonjour '+x.first+', des places se sont libérées pour '+c.title+'. Réservez jusqu’à '+x.places+' place(s) avec votre lien personnel : '+url});
+    body:'Bonjour '+x.first+', des places se sont libérées pour '+c.title+'. Réservez jusqu’à '+(peu?libres+' place(s) (sur les '+x.places+' demandées)':x.places+' place(s)')+' avec votre lien personnel : '+url});
   log_('ATT-'+id,'ATTENTE_LIEN',Session.getActiveUser().getEmail()+' → '+x.email);
   return 'Lien envoyé à '+x.first+' '+x.last+' ('+x.email+').';}
 /** ADMIN : change le statut d'un inscrit (APPELE, A_RESERVE, PLUS_INTERESSE ou EN_ATTENTE). */
