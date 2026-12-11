@@ -159,8 +159,9 @@ t('liste d’attente (option B) : inscription, salle bloquée, alerte, lien pers
   eq(api('getConfig').data.waitOpen,false);});
 t('désistement d’une réservation payée : partiel puis total',()=>{delete cache.SFX_PUBLIC_STATE_V2;
   const r=api('reserver',Object.assign({},person,{email:'d@example.be',count:3,mode:'SUR_PLACE'}));eq(r.ok,true,r.error);const ref=r.data.ref;
-  let err='';try{run(`desisterReservation('${ref}',[])`);}catch(e){err=e.message;}if(!/payées/.test(err))throw Error('non payée acceptée');
-  const R=()=>sheets.RESERVATIONS.rows.find(x=>x[0]===ref);R()[12]='PAYE';const seats=R()[8].split(', ');const before=api('getConfig').data.remaining;
+  const R=()=>sheets.RESERVATIONS.rows.find(x=>x[0]===ref);R()[12]='ATTENTE_STRIPE';
+  let err='';try{run(`desisterReservation('${ref}',[])`);}catch(e){err=e.message;}if(!/paiement en ligne/.test(err))throw Error('paiement en ligne en cours accepté');
+  R()[12]='PAYE';const seats=R()[8].split(', ');const before=api('getConfig').data.remaining;
   const m=run(`desisterReservation('${ref}',['${seats[0]}'])`);if(!/1 place\(s\) libérée/.test(m))throw Error(m);
   eq(R()[12],'PAYE');eq(R()[6],2);eq(R()[8],seats.slice(1).join(', '));if(!/DÉSISTEMENT/.test(R()[20]))throw Error('note');
   delete cache.SFX_PUBLIC_STATE_V2;eq(api('getConfig').data.remaining,before+1);
@@ -179,4 +180,13 @@ t('plan admin : accompagnants PMR ouverts/réservés à la main, sièges invité
   const gs=sheets.RESERVATIONS.rows.filter(r=>/Bloc/.test(r[2])||/Bloc/.test(r[3]));
   eq(gs.map(r=>r[12]+':'+r[8]).sort().join('|'),['ANNULE:R3','INVITE:R1'].join('|'));
   sheets.RESERVATIONS.rows=sheets.RESERVATIONS.rows.filter(r=>!gs.includes(r));delete cache.SFX_PUBLIC_STATE_V2;});
+t('plan admin : sièges rouges libérés (payé, sur place avec montant recalculé, Stripe en cours refusé)',()=>{delete cache.SFX_PUBLIC_STATE_V2;
+  const mk=(e,n)=>{const r=api('reserver',Object.assign({},person,{email:e,count:n,mode:'SUR_PLACE'}));eq(r.ok,true,r.error);return r.data.ref;};
+  const a=mk('a@example.be',2),b=mk('b@example.be',4),c=mk('c@example.be',1),R=ref=>sheets.RESERVATIONS.rows.find(x=>x[0]===ref);
+  R(a)[12]='PAYE';R(c)[12]='ATTENTE_STRIPE';eq(R(b)[10],32);
+  const map=run('seatMap_()'),cell=l=>map.rows.reduce((x,r)=>x.concat(r.seats),[]).find(x=>x.label===l);eq(cell(R(b)[8].split(', ')[0]).ref,b);
+  const sa=R(a)[8].split(', '),sb=R(b)[8].split(', '),sc=R(c)[8].split(', ');
+  const m=run(`libererSieges(${JSON.stringify([sa[0],sb[0],sb[1],sc[0]])})`);if(!/Désistement/.test(m)||!/Non libéré/.test(m))throw Error(m);
+  eq(R(a)[12],'PAYE');eq(R(a)[6],1);eq(R(b)[12],'A_PAYER_SUR_PLACE');eq(R(b)[6],2);eq(R(b)[10],16,'montant recalculé');eq(R(c)[12],'ATTENTE_STRIPE');
+  sheets.RESERVATIONS.rows=sheets.RESERVATIONS.rows.filter(x=>![a,b,c].includes(x[0]));delete cache.SFX_PUBLIC_STATE_V2;});
 console.log(`\n${ok} réussi(s), ${ko} échec(s)`);process.exit(ko?1:0);

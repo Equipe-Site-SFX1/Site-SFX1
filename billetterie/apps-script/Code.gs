@@ -778,12 +778,18 @@ function accompagnantsPMR(list,ouvrir){admin_();const ok=accLabels_(),pick=(list
       :pick.join(', ')+' : de nouveau réservé(s) aux accompagnants PMR (sauf s’ils sont déjà vendus ; la remise en vente automatique 72 h / 24 h avant reste active).';
   }finally{lock.releaseLock();}
   viderCache_();return msg;}
-/** Remet en vente des sièges invités choisis sur le plan, quelle que soit la réservation invités qui les bloque. */
-function libererSiegesInvites(list){admin_();const pick=(list||[]).map(x=>String(x).trim().toUpperCase()).filter(Boolean);
-  if(!pick.length)throw Error('Sélectionnez des sièges invités (jaunes) sur le plan.');
-  const par={};data_().forEach(r=>{if(String(r[C.STATUS])!==STATUS.GUEST)return;seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(x=>{if(pick.indexOf(x)>=0)(par[String(r[C.REF])]=par[String(r[C.REF])]||[]).push(x);});});
-  const refs=Object.keys(par);if(!refs.length)throw Error('Aucun de ces sièges n’est bloqué pour des invités.');
-  return refs.map(ref=>retirerSieges_(ref,par[ref],true)).join(' ');}
+/** Libère des sièges choisis sur le plan (jaunes = invités, rouges = réservés), quelle que soit la réservation qui les occupe.
+ * Réservations payées : désistement (remboursement à la main) ; sur place / virement : montant recalculé ;
+ * paiement en ligne en cours : refusé (utiliser « Libérer les places » sur la réservation). */
+function libererSieges(list){admin_();const pick=(list||[]).map(x=>String(x).trim().toUpperCase()).filter(Boolean);
+  if(!pick.length)throw Error('Sélectionnez des sièges jaunes ou rouges sur le plan.');
+  const par={},stat={};data_().forEach(r=>{const st=String(r[C.STATUS]);if(ACTIVE.indexOf(st)<0)return;const ref=String(r[C.REF]);
+    seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(x=>{if(pick.indexOf(x)>=0){(par[ref]=par[ref]||[]).push(x);stat[ref]=st;}});});
+  const refs=Object.keys(par);if(!refs.length)throw Error('Aucun de ces sièges n’est réservé.');
+  const out=[],err=[];refs.forEach(ref=>{try{out.push(retirerSieges_(ref,par[ref],stat[ref]===STATUS.GUEST));}catch(e){err.push(e.message);}});
+  if(!out.length)throw Error(err.join(' '));
+  return out.join(' ')+(err.length?' ⚠ Non libéré : '+err.join(' '):'');}
+function libererSiegesInvites(list){return libererSieges(list);}
 /** DÉSISTEMENT — libère tout ou partie des places d'une réservation PAYÉE (le spectateur ne vient plus).
  * Les places retournent en vente (ou à la liste d'attente). Le remboursement éventuel se fait à la main (Stripe, virement…). */
 function desisterReservation(ref,list){return retirerSieges_(ref,list,false);}
@@ -792,19 +798,22 @@ function retirerSieges_(ref,list,invites){admin_();ref=String(ref||'').trim();
   const lock=adminLock_();let msg;
   try{const rows=data_(),idx=rows.findIndex(r=>String(r[C.REF])===ref);if(idx<0)throw Error(invites?'Réservation invités introuvable.':'Réservation introuvable.');const r=rows[idx];
     if(invites&&String(r[C.STATUS])!==STATUS.GUEST)throw Error('Cette réservation n’est pas (ou plus) une réservation invités active.');
-    if(!invites&&String(r[C.STATUS])!==STATUS.PAID)throw Error('Le désistement concerne les réservations payées. Pour une réservation en attente de paiement, utilisez « Libérer les places ».');
+    const st=String(r[C.STATUS]),paye=st===STATUS.PAID;
+    if(!invites&&[STATUS.PAID,STATUS.ONSITE,STATUS.BANK].indexOf(st)<0)throw Error(ref+' ('+st+') : seules les réservations payées, à payer sur place ou en attente de virement peuvent être libérées siège par siège. Pour un paiement en ligne en cours, utilisez « Libérer les places » sur la réservation.');
     const seats=seatList_(r[C.SEATS]),slots=seatList_(r[C.PMRSLOTS]),all=!pick.size;
     const freeS=all?seats:seats.filter(s=>pick.has(s)),freeP=all?slots:slots.filter(s=>pick.has(s));
     if(!freeS.length&&!freeP.length)throw Error('Aucun des sièges sélectionnés n’appartient à cette réservation.');
     const keepS=seats.filter(s=>freeS.indexOf(s)<0),keepP=slots.filter(s=>freeP.indexOf(s)<0);
     const line=idx+2,sh=sheet_(SFX.SHEET),who=Session.getActiveUser().getEmail(),freed=freeS.concat(freeP).join(', ');
-    const trace=String(r[C.NOTE]||'')+(invites?' · Remis en vente par ':' · DÉSISTEMENT enregistré par ')+who+' le '+dateTxt_(new Date())+' : '+freed+(invites?'':' (remboursement éventuel à faire manuellement)');
+    const total=seats.length+slots.length,unit=total?Number(r[C.AMOUNT]||0)/total:0,montant=Math.round(unit*(keepS.length+keepP.length)*100)/100;
+    const trace=String(r[C.NOTE]||'')+(invites?' · Remis en vente par ':paye?' · DÉSISTEMENT enregistré par ':' · Places libérées par ')+who+' le '+dateTxt_(new Date())+' : '+freed+(invites?'':paye?' (remboursement éventuel à faire manuellement)':' (montant à payer : '+montant+' €)');
     if(!keepS.length&&!keepP.length){sh.getRange(line,C.STATUS+1).setValue(STATUS.CANCEL);}
-    else{sh.getRange(line,C.SEATS+1).setValue(keepS.join(', '));sh.getRange(line,C.PMRSLOTS+1).setValue(keepP.join(', '));
+    else{if(!invites&&!paye)sh.getRange(line,C.AMOUNT+1).setValue(montant);sh.getRange(line,C.SEATS+1).setValue(keepS.join(', '));sh.getRange(line,C.PMRSLOTS+1).setValue(keepP.join(', '));
       sh.getRange(line,C.COUNT+1).setValue(keepS.length+keepP.length);sh.getRange(line,C.PMR+1).setValue(keepP.length);}
     sh.getRange(line,C.NOTE+1).setValue(cellText_(trace));SpreadsheetApp.flush();log_(ref,invites?'INVITES_REMIS_EN_VENTE':'DESISTEMENT',who+' · '+freed);
     const n=freeS.length+freeP.length,k=keepS.length+keepP.length;
     msg=invites?n+' place(s) remise(s) en vente : '+freed+(k?' · '+k+' place(s) invités conservée(s).':' · réservation invités clôturée.')
+      :!paye?n+' place(s) libérée(s) ('+freed+')'+(k?' · '+k+' place(s) conservée(s) pour '+ref+', montant à payer ramené à '+montant+' €.':' · réservation '+ref+' annulée.')+' Aucun e-mail n’est envoyé au spectateur.'
       :'Désistement : '+n+' place(s) libérée(s) ('+freed+')'+(k?' · '+k+' place(s) conservée(s) pour '+ref+'.':' · réservation '+ref+' annulée.')+' Remboursement éventuel à faire manuellement'+(String(r[C.MODE])==='STRIPE'?' dans Stripe (Paiements > Rembourser).':'.')+' Aucun e-mail n’est envoyé au spectateur.'+(attenteActive_().length?' Des personnes sont sur la liste d’attente : envoyez-leur le lien.':'');
   }finally{lock.releaseLock();}
   viderCache_();
@@ -919,7 +928,8 @@ function tableauDeBord_(rows){
 
 function seatMap_(rows){
   rows=rows||data_();
-  const busy=booked_(rows),guest={},manuels=accManuels_();let lib=new Set();try{lib=accLiberes_(busy,config_().debut);}catch(e){}
+  const busy=booked_(rows),guest={},manuels=accManuels_(),qui={};
+  rows.forEach(r=>{const st=String(r[C.STATUS]);if(ACTIVE.indexOf(st)<0||st===STATUS.GUEST)return;seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(x=>{qui[x]={ref:String(r[C.REF]),name:String(r[C.LAST])+' '+String(r[C.FIRST]),status:st};});});let lib=new Set();try{lib=accLiberes_(busy,config_().debut);}catch(e){}
   rows.forEach(r=>{if(String(r[C.STATUS])===STATUS.GUEST)seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(s=>{guest[s]={ref:String(r[C.REF]),name:String(r[C.LAST])};});});
   const byRow={};
   SEAT_ROWS.forEach(x=>{
@@ -931,14 +941,15 @@ function seatMap_(rows){
       occupied,
       reservedForPMR, accOpen: isAcc_(x[0]) && manuels.has(label),
       guest: guest[label]?guest[label].name:'', guestRef: guest[label]?guest[label].ref:'',
+      ref: qui[label]?qui[label].ref:'', who: qui[label]?qui[label].name:'', status: qui[label]?qui[label].status:'',
       kind: guest[label] ? 'guest' : occupied ? 'occupied' : (reservedForPMR ? 'pmr_reserved' : 'free')
     });
   });
   return {
     rows:Object.keys(byRow).sort().map(letter=>({letter,seats:byRow[letter].sort((a,b)=>a.number-b.number)})),
     pmr:[
-      {label:'PMR1',occupied:busy.pmr.has('PMR1'),guest:guest.PMR1?guest.PMR1.name:''},
-      {label:'PMR2',occupied:busy.pmr.has('PMR2'),guest:guest.PMR2?guest.PMR2.name:''}
+      {label:'PMR1',occupied:busy.pmr.has('PMR1'),guest:guest.PMR1?guest.PMR1.name:'',ref:qui.PMR1?qui.PMR1.ref:'',who:qui.PMR1?qui.PMR1.name:''},
+      {label:'PMR2',occupied:busy.pmr.has('PMR2'),guest:guest.PMR2?guest.PMR2.name:'',ref:qui.PMR2?qui.PMR2.ref:'',who:qui.PMR2?qui.PMR2.name:''}
     ],
     accompanists:{left:ACC_LEFT.map(labelById_),right:ACC_RIGHT.map(labelById_)},
     updatedAt:Utilities.formatDate(new Date(),'Europe/Brussels','dd/MM/yyyy HH:mm')
