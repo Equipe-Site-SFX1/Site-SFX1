@@ -752,11 +752,14 @@ def p_agenda():
         body = (f'<div class="agenda-soon" id="agenda-bientot"><span aria-hidden="true">📅</span><div><h2>L’agenda arrive bientôt ici.</h2><p class="lead">{esc(A["texte"])} L’agenda en ligne du Collège sera intégré directement sur cette page.</p></div></div>'
                 f'<link rel="stylesheet" href="{MONESPACE}/assets/calendrier/public.css?v={CAL_VERSION}">'
                 f'{CAL_INTRO}'
-                f'<div id="cal-public" data-source="{MONESPACE}/calendrier/public.json" data-integre data-repli="agenda-bientot" data-intro="cal-intro" hidden></div>'
+                f'<div id="cal-public" data-source="{MONESPACE}/calendrier/public.json" data-integre data-repli="agenda-bientot" data-intro="cal-intro" data-annee="cal-annee" hidden></div>'
                 f'<script src="{MONESPACE}/assets/calendrier/public.js?v={CAL_VERSION}" defer></script>')
-    # Pas de bandeau d’introduction : l’agenda (ou le message « arrive bientôt ») est en haut de la page.
-    return (f'<section class="section agenda-haut" data-edit="{EDIT["Agenda"]}"><div class="wrap">'
-            f'<h1 class="sr-only">Agenda du Collège SFX1</h1>{body}</div></section>')
+        # Bandeau rose court (fil d’Ariane, titre, année scolaire venue des données) ; la phrase et le calendrier suivent sur fond blanc.
+        hero = page_hero("Vie scolaire · Agenda", "Calendrier de l’école", "", [("Vie à SFX1", "actualites.html"), ("Agenda", None)])
+        hero = hero.replace('class="page-hero"', 'class="page-hero page-hero-court"', 1).replace('<p class="lead"></p>', '<p class="lead" id="cal-annee" hidden></p>', 1)
+        return hero + f'<section class="section agenda-haut" data-edit="{EDIT["Agenda"]}"><div class="wrap">{body}</div></section>'
+    return page_hero("Vie scolaire · Agenda", "Les prochains rendez-vous.", "Réunions de parents, congés, examens, activités : toutes les dates de l’année au même endroit.", [("Vie à SFX1", "actualites.html"), ("Agenda", None)]) + \
+        section("Agenda", body)
 
 @page("videos.html", "Vidéos · Collège SFX1 Verviers", "Découvrir le Collège SFX1 à travers les vidéos de sa chaîne YouTube officielle.", "videos.html")
 def p_videos():
