@@ -35,7 +35,7 @@ Site **statique généré en Python** (aucun framework).
 - `MIGRATION-OVH.md` — repères OVH, avancement et étapes restantes de la sortie de Netlify.
 
 ### Options du site (`data/contenus/options_site.json`)
-`publication: true` (production : désactive `tbv()`, bannière de démo et noindex), `afficher_videos: false`, `adresse_site: https://sfx1.org`, `portail_url: https://sites.google.com/view/sfx1-verviers` (bouton « Mon espace », portail réservé aux enseignants).
+`publication: true` (production : désactive `tbv()`, bannière de démo et noindex), `afficher_videos: false`, `adresse_site: https://sfx1.org`, `portail_url: https://sites.google.com/view/sfx1-verviers` (portail des enseignants, page Espace numérique), `monespace_url: https://monespace.sfx1.org` (bouton « Mon espace » de l’en-tête et du menu mobile, lien de la phrase de l’Agenda ; depuis le 12/12/2026).
 
 ## Commandes
 
