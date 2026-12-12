@@ -10,6 +10,15 @@ import json, os, shutil, sys, html
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent
+
+def ressource(chemin):
+    """Adresse d'un fichier CSS/JS avec ?v=<empreinte du contenu> : le navigateur (cache de 7 jours chez OVH)
+    recharge le fichier dès qu'il change, sans jamais mélanger une page récente et une ancienne feuille de style."""
+    import hashlib
+    try:
+        return chemin + "?v=" + hashlib.sha1((SRC / chemin).read_bytes()).hexdigest()[:10]
+    except OSError:
+        return chemin
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else SRC.parent / "SFX1_V5_TEST"
 VERSION = "V5"
 SITE_URL = "https://www.sfx1.org"  # remplacé par options_site.adresse_site
@@ -380,8 +389,8 @@ def layout(fname, title, desc, body, current=None):
 <meta property="og:image" content="{SITE_URL}/img/cour-automne-1600.jpg">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/v5.css">
+<link rel="stylesheet" href="{ressource("css/base.css")}">
+<link rel="stylesheet" href="{ressource("css/v5.css")}">
 {ld_json(fname)}
 <script type="speculationrules">{{"prerender":[{{"where":{{"href_matches":"/*"}},"eagerness":"moderate"}}]}}</script>
 </head>
@@ -416,7 +425,7 @@ def layout(fname, title, desc, body, current=None):
 <div class="footer-bottom">© 2026 SFXun · Centre Scolaire Saint-François-Xavier I{"" if PUBLIE else " · Version de test " + VERSION}
 <div class="footer-legal"><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Confidentialité</a><a href="espace.html">Espace numérique</a></div></div>
 </footer>
-<script src="js/site.js" defer></script>
+<script src="{ressource("js/site.js")}" defer></script>
 </body>
 </html>'''
 
