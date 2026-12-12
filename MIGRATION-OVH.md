@@ -90,7 +90,10 @@ sfx1.org/admin et les comptes GitHub des éditeurs ne changent pas.
    - (« Enable Device Flow » : laisser décoché) → Register application.
 2. Sur la page de l'application : copier le **Client ID**, puis « Generate a new client secret » et copier le secret
    (affiché une seule fois). Ne jamais les envoyer par e-mail ni dans une conversation.
-3. OVH → FTP (dossier `config-sfx1`, à côté de `www`, le même que pour `smtp.php`) : créer `github-oauth.php` :
+3. **Méthode simple (sans FTP)** : GitHub → dépôt Site-SFX1 → Settings → Secrets and variables → Actions →
+   New repository secret : `GH_OAUTH_CLIENT_ID` (Client ID) puis `GH_OAUTH_CLIENT_SECRET` (secret). À chaque mise en
+   ligne, `deploy-ovh.yml` écrit lui-même `~/config-sfx1/github-oauth.php` (droits 600).
+   **Ou à la main** (FileZilla, SFTP ; le client FTP web d'OVH n'existe plus) : dossier `config-sfx1`, à côté de `www`, fichier `github-oauth.php` :
 
    ```php
    <?php return [
