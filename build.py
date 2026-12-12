@@ -47,6 +47,9 @@ PORTAIL = C.get("options_site", {}).get("portail_url", "espace.html")
 from urllib.parse import urlparse as _up
 _ag = C.get("agenda_app", {}).get("url", "")
 AGENDA_ORIGIN = (" " + _up(_ag).scheme + "://" + _up(_ag).netloc) if _ag.startswith("http") else ""
+# Calendrier public de Mon espace (page Agenda et calendrier/index.html) : ?v=N à augmenter quand public.js/css changent
+MONESPACE = "https://monespace.sfx1.org"
+CAL_VERSION = "1"
 # Documents déposés via l'administration : le fichier prime sur le lien
 for _d in C["documents"]:
     if _d.get("fichier"):
@@ -353,12 +356,13 @@ def ld_json(fname):
 def layout(fname, title, desc, body, current=None):
     current = current or fname
     canonical = SITE_URL + "/" + ("" if fname == "index.html" else fname)
+    cal = (" " + MONESPACE) if fname == "agenda.html" else ""   # calendrier public (style, script, données) sur la page Agenda
     return f'''<!doctype html>
 <html lang="fr-BE">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'inline-speculation-rules'; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org https://drive.google.com{AGENDA_ORIGIN}; connect-src 'self'{STATUS_ORIGIN}; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'{cal}; script-src 'self' 'inline-speculation-rules'{cal}; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org https://drive.google.com{AGENDA_ORIGIN}; connect-src 'self'{STATUS_ORIGIN}{cal}; base-uri 'self'; form-action 'self'">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 {"" if PUBLIE else '<meta name="robots" content="noindex, nofollow">'}
@@ -741,7 +745,12 @@ def p_agenda():
         emb = f'<div class="agenda-frame"><iframe src="{esc(A["url"])}" title="Agenda du Collège" loading="lazy"></iframe></div>' if A.get("integration") else ""
         body = f'<div class="section-header"><div><h2>Toutes les dates de l’année.</h2><p class="lead">{esc(A["texte"])}</p></div>{btn("Ouvrir l’agenda en grand", A["url"], "", True)}</div>{emb}'
     else:
-        body = f'<div class="agenda-soon"><span aria-hidden="true">📅</span><div><h2>L’agenda arrive bientôt ici.</h2><p class="lead">{esc(A["texte"])} L’agenda en ligne du Collège sera intégré directement sur cette page.</p></div></div>'
+        # Calendrier public de Mon espace : caché au départ, il remplace « L’agenda arrive bientôt » dès que
+        # l’interrupteur « Calendrier public » est allumé dans Mon espace (sinon le message reste affiché).
+        body = (f'<div class="agenda-soon" id="agenda-bientot"><span aria-hidden="true">📅</span><div><h2>L’agenda arrive bientôt ici.</h2><p class="lead">{esc(A["texte"])} L’agenda en ligne du Collège sera intégré directement sur cette page.</p></div></div>'
+                f'<link rel="stylesheet" href="{MONESPACE}/assets/calendrier/public.css?v={CAL_VERSION}">'
+                f'<div id="cal-public" data-source="{MONESPACE}/calendrier/public.json" data-integre data-repli="agenda-bientot" hidden></div>'
+                f'<script src="{MONESPACE}/assets/calendrier/public.js?v={CAL_VERSION}" defer></script>')
     return page_hero("Vie scolaire · Agenda", "Les prochains rendez-vous.", "Réunions de parents, congés, examens, activités : toutes les dates de l’année au même endroit.", [("Vie à SFX1", "actualites.html"), ("Agenda", None)]) + \
         section("Agenda", body)
 
