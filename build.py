@@ -751,8 +751,9 @@ def p_agenda():
                 f'<link rel="stylesheet" href="{MONESPACE}/assets/calendrier/public.css?v={CAL_VERSION}">'
                 f'<div id="cal-public" data-source="{MONESPACE}/calendrier/public.json" data-integre data-repli="agenda-bientot" hidden></div>'
                 f'<script src="{MONESPACE}/assets/calendrier/public.js?v={CAL_VERSION}" defer></script>')
-    return page_hero("Vie scolaire · Agenda", "Les prochains rendez-vous.", "Réunions de parents, congés, examens, activités : toutes les dates de l’année au même endroit.", [("Vie à SFX1", "actualites.html"), ("Agenda", None)]) + \
-        section("Agenda", body)
+    # Pas de bandeau d’introduction : l’agenda (ou le message « arrive bientôt ») est en haut de la page.
+    return (f'<section class="section agenda-haut" data-edit="{EDIT["Agenda"]}"><div class="wrap">'
+            f'<h1 class="sr-only">Agenda du Collège SFX1</h1>{body}</div></section>')
 
 @page("videos.html", "Vidéos · Collège SFX1 Verviers", "Découvrir le Collège SFX1 à travers les vidéos de sa chaîne YouTube officielle.", "videos.html")
 def p_videos():
