@@ -49,7 +49,9 @@ _ag = C.get("agenda_app", {}).get("url", "")
 AGENDA_ORIGIN = (" " + _up(_ag).scheme + "://" + _up(_ag).netloc) if _ag.startswith("http") else ""
 # Calendrier public de Mon espace (page Agenda et calendrier/index.html) : ?v=N à augmenter quand public.js/css changent
 MONESPACE = "https://monespace.sfx1.org"
-CAL_VERSION = "1"
+CAL_VERSION = "2"
+# Phrase affichée sous le titre du calendrier public (agenda.html et calendrier/index.html, data-intro).
+CAL_INTRO = ('<template id="cal-intro"><p>Cet agenda public reprend les grands rendez-vous du Collège (portes ouvertes, spectacles, congés…).</p><p>Pour le calendrier complet de la vie scolaire (voyages, réunions de parents, bulletins…), connectez-vous à <a href="https://monespace.sfx1.org/calendrier">Mon espace<span aria-hidden="true">&nbsp;→</span></a></p></template>')
 # Documents déposés via l'administration : le fichier prime sur le lien
 for _d in C["documents"]:
     if _d.get("fichier"):
@@ -749,7 +751,8 @@ def p_agenda():
         # l’interrupteur « Calendrier public » est allumé dans Mon espace (sinon le message reste affiché).
         body = (f'<div class="agenda-soon" id="agenda-bientot"><span aria-hidden="true">📅</span><div><h2>L’agenda arrive bientôt ici.</h2><p class="lead">{esc(A["texte"])} L’agenda en ligne du Collège sera intégré directement sur cette page.</p></div></div>'
                 f'<link rel="stylesheet" href="{MONESPACE}/assets/calendrier/public.css?v={CAL_VERSION}">'
-                f'<div id="cal-public" data-source="{MONESPACE}/calendrier/public.json" data-integre data-repli="agenda-bientot" hidden></div>'
+                f'{CAL_INTRO}'
+                f'<div id="cal-public" data-source="{MONESPACE}/calendrier/public.json" data-integre data-repli="agenda-bientot" data-intro="cal-intro" hidden></div>'
                 f'<script src="{MONESPACE}/assets/calendrier/public.js?v={CAL_VERSION}" defer></script>')
     # Pas de bandeau d’introduction : l’agenda (ou le message « arrive bientôt ») est en haut de la page.
     return (f'<section class="section agenda-haut" data-edit="{EDIT["Agenda"]}"><div class="wrap">'
