@@ -33,16 +33,17 @@ body{margin:0;background:#faf7f5;color:#211d20;font-family:Inter,system-ui,sans-
 .cal-haut a:focus-visible{outline:3px solid #ffb347;outline-offset:2px}
 .cal-attente{max-width:1100px;margin:0 auto;padding:20px max(16px,4vw);color:#6c5a5e}
 </style>
-<link rel="stylesheet" href="https://monespace.sfx1.org/assets/calendrier/public.css?v=1">
+<link rel="stylesheet" href="https://monespace.sfx1.org/assets/calendrier/public.css?v=2">
 </head>
 <body>
   <header class="cal-haut">
     <a href="/" aria-label="Retour au site sfx1.org"><img alt="SFXun" src="/img/logo-sfxun.jpg" width="78" height="40"></a>
     <a class="retour" href="/">← site sfx1.org</a>
   </header>
-  <main id="cal-public" data-source="https://monespace.sfx1.org/calendrier/public.json">
+  <template id="cal-intro"><p>Cet agenda public reprend les grands rendez-vous du Collège (portes ouvertes, spectacles, congés…).</p><p>Pour le calendrier complet de la vie scolaire (voyages, réunions de parents, bulletins…), connectez-vous à <a href="https://monespace.sfx1.org/calendrier">Mon espace<span aria-hidden="true">&nbsp;→</span></a></p></template>
+  <main id="cal-public" data-source="https://monespace.sfx1.org/calendrier/public.json" data-intro="cal-intro">
     <p class="cal-attente">Chargement du calendrier…</p>
   </main>
-<script src="https://monespace.sfx1.org/assets/calendrier/public.js?v=1"></script>
+<script src="https://monespace.sfx1.org/assets/calendrier/public.js?v=2"></script>
 </body>
 </html>

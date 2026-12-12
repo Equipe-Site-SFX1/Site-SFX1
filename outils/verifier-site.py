@@ -10,6 +10,11 @@ with sync_playwright() as p:
   b=p.chromium.launch()
   for vw,name in [((1440,900),'desk'),((390,844),'mob')]:
     ctx=b.new_context(viewport={'width':vw[0],'height':vw[1]});pg=ctx.new_page()
+    # Pages ouvertes en file:// (origine « null ») : l'agenda de Mon espace n'autorise que sfx1.org, on simule cette origine.
+    def cal(r):
+      try: res=r.fetch(); r.fulfill(response=res,headers={**res.headers,'access-control-allow-origin':'*'})
+      except Exception: r.abort()
+    ctx.route('**/calendrier/public.json',cal)
     errs=[];pg.on('console',lambda m: m.type in('error','warning') and errs.append(m.text));pg.on('pageerror',lambda e: errs.append(str(e)))
     for f in pages:
       errs.clear();pg.goto('file://'+root+'/'+f);pg.wait_for_timeout(250)

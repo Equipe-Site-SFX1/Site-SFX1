@@ -49,7 +49,9 @@ _ag = C.get("agenda_app", {}).get("url", "")
 AGENDA_ORIGIN = (" " + _up(_ag).scheme + "://" + _up(_ag).netloc) if _ag.startswith("http") else ""
 # Calendrier public de Mon espace (page Agenda et calendrier/index.html) : ?v=N à augmenter quand public.js/css changent
 MONESPACE = "https://monespace.sfx1.org"
-CAL_VERSION = "1"
+CAL_VERSION = "2"
+# Phrase affichée sous le titre du calendrier public (agenda.html et calendrier/index.html, data-intro).
+CAL_INTRO = ('<template id="cal-intro"><p>Cet agenda public reprend les grands rendez-vous du Collège (portes ouvertes, spectacles, congés…).</p><p>Pour le calendrier complet de la vie scolaire (voyages, réunions de parents, bulletins…), connectez-vous à <a href="https://monespace.sfx1.org/calendrier">Mon espace<span aria-hidden="true">&nbsp;→</span></a></p></template>')
 # Documents déposés via l'administration : le fichier prime sur le lien
 for _d in C["documents"]:
     if _d.get("fichier"):
@@ -749,8 +751,13 @@ def p_agenda():
         # l’interrupteur « Calendrier public » est allumé dans Mon espace (sinon le message reste affiché).
         body = (f'<div class="agenda-soon" id="agenda-bientot"><span aria-hidden="true">📅</span><div><h2>L’agenda arrive bientôt ici.</h2><p class="lead">{esc(A["texte"])} L’agenda en ligne du Collège sera intégré directement sur cette page.</p></div></div>'
                 f'<link rel="stylesheet" href="{MONESPACE}/assets/calendrier/public.css?v={CAL_VERSION}">'
-                f'<div id="cal-public" data-source="{MONESPACE}/calendrier/public.json" data-integre data-repli="agenda-bientot" hidden></div>'
+                f'{CAL_INTRO}'
+                f'<div id="cal-public" data-source="{MONESPACE}/calendrier/public.json" data-integre data-repli="agenda-bientot" data-intro="cal-intro" data-annee="cal-annee" hidden></div>'
                 f'<script src="{MONESPACE}/assets/calendrier/public.js?v={CAL_VERSION}" defer></script>')
+        # Bandeau rose court (fil d’Ariane, titre, année scolaire venue des données) ; la phrase et le calendrier suivent sur fond blanc.
+        hero = page_hero("Vie scolaire · Agenda", "Calendrier de l’école", "", [("Vie à SFX1", "actualites.html"), ("Agenda", None)])
+        hero = hero.replace('class="page-hero"', 'class="page-hero page-hero-court"', 1).replace('<p class="lead"></p>', '<p class="lead" id="cal-annee" hidden></p>', 1)
+        return hero + f'<section class="section agenda-haut" data-edit="{EDIT["Agenda"]}"><div class="wrap">{body}</div></section>'
     return page_hero("Vie scolaire · Agenda", "Les prochains rendez-vous.", "Réunions de parents, congés, examens, activités : toutes les dates de l’année au même endroit.", [("Vie à SFX1", "actualites.html"), ("Agenda", None)]) + \
         section("Agenda", body)
 
