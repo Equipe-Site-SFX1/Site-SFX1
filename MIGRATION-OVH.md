@@ -29,7 +29,7 @@ les visiteurs voient Netlify.
 - [x] Tester http://ftwcuim.cluster130.hosting.ovh.net/ (fonctionne)
 - [x] Multisite : `salleducentre.sfx1.org` → `./salleducentre` ; TXT `ovhcontrol.salleducentre` ajouté chez GoDaddy
 - [ ] Formulaire : mot de passe d'application Google + fichier `~/config-sfx1/smtp.php`
-- [ ] Connexion à /admin/ sans Netlify : bouton GitHub via Cloudflare (4 éditeurs : equipe.site, Anthony, Cédric, Bruno)
+- [ ] Connexion à /admin/ sans Netlify : `admin/auth.php` sur OVH (voir « Connexion à l'administration sans Netlify ») — application OAuth GitHub + fichier `~/config-sfx1/github-oauth.php` à créer
 - [x] Bascule DNS faite le 30/11/2026 ; certificats Let's Encrypt actifs ; redirections https et www → sfx1.org activées
 - [ ] Suppression de Netlify (ci-dessous)
 
@@ -76,6 +76,35 @@ Ensuite chez OVH → Mes sites (Multisite) : activer SSL sur les trois entrées 
 DE LA BASCULE » de `deploy/.htaccess` et `salleducentre/.htaccess`.
 
 **Retour arrière** : remettre les valeurs « Avant » (et supprimer `A`/`AAAA salleducentre`) ; Netlify reprend en quelques minutes.
+
+## Connexion à l'administration sans Netlify
+
+Le bouton « Se connecter avec GitHub » de /admin/ passe par `admin/auth.php` (serveur OVH) au lieu de Netlify
+(`base_url: https://sfx1.org`, `auth_endpoint: admin/auth.php` dans `admin/config.yml`). Les crayons, l'adresse
+sfx1.org/admin et les comptes GitHub des éditeurs ne changent pas.
+
+1. GitHub → organisation **Equipe-Site-SFX1** → Settings → Developer settings → **OAuth Apps** → New OAuth App :
+   - Application name : `Administration du site SFX1`
+   - Homepage URL : `https://sfx1.org`
+   - Authorization callback URL : `https://sfx1.org/admin/auth.php`
+   - (« Enable Device Flow » : laisser décoché) → Register application.
+2. Sur la page de l'application : copier le **Client ID**, puis « Generate a new client secret » et copier le secret
+   (affiché une seule fois). Ne jamais les envoyer par e-mail ni dans une conversation.
+3. **Méthode simple (sans FTP)** : GitHub → dépôt Site-SFX1 → Settings → Secrets and variables → Actions →
+   New repository secret : `GH_OAUTH_CLIENT_ID` (Client ID) puis `GH_OAUTH_CLIENT_SECRET` (secret). À chaque mise en
+   ligne, `deploy-ovh.yml` écrit lui-même `~/config-sfx1/github-oauth.php` (droits 600).
+   **Ou à la main** (FileZilla, SFTP ; le client FTP web d'OVH n'existe plus) : dossier `config-sfx1`, à côté de `www`, fichier `github-oauth.php` :
+
+   ```php
+   <?php return [
+     'client_id'     => 'Ov23li…',
+     'client_secret' => '…',
+   ];
+   ```
+4. Fusionner la PR qui active `auth.php` (ordre : fichier d'abord, sinon la connexion affiche « pas encore configurée »).
+5. Test : sfx1.org/admin → « Se connecter avec GitHub » → autoriser l'application (une fois par personne) → les crayons
+   fonctionnent. Les 4 éditeurs (equipe.site, Anthony, Cédric, Bruno) doivent avoir un accès en écriture au dépôt.
+   Secours : « Se connecter avec un jeton » (jeton personnel GitHub) fonctionne toujours.
 
 ## Suppression de Netlify (quelques jours après)
 

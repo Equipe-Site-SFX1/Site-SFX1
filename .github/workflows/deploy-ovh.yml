@@ -28,6 +28,9 @@ jobs:
       OVH_SFTP_USER: ${{ secrets.OVH_SFTP_USER }}
       OVH_SFTP_PASSWORD: ${{ secrets.OVH_SFTP_PASSWORD }}
       OVH_DOSSIER: www
+      # Connexion GitHub de /admin/ (admin/auth.php) : identifiants de l'application OAuth « Administration du site SFX1 »
+      GH_OAUTH_CLIENT_ID: ${{ secrets.GH_OAUTH_CLIENT_ID }}
+      GH_OAUTH_CLIENT_SECRET: ${{ secrets.GH_OAUTH_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v5
 
@@ -60,6 +63,24 @@ jobs:
               --exclude-glob .well-known/ --exclude-glob LISEZ-MOI.md \
               salleducentre/ salleducentre/
           "
+
+      - name: Identifiants de connexion à /admin/ (config-sfx1/github-oauth.php, hors de www)
+        if: env.OVH_SFTP_HOST != '' && env.GH_OAUTH_CLIENT_ID != '' && env.GH_OAUTH_CLIENT_SECRET != ''
+        run: |
+          umask 077; mkdir -p "$RUNNER_TEMP/cfg"
+          python3 - > "$RUNNER_TEMP/cfg/github-oauth.php" <<'PY'
+          import os
+          q = lambda v: "'" + v.strip().replace("\\", "\\\\").replace("'", "\\'") + "'"
+          print("<?php return ['client_id' => " + q(os.environ["GH_OAUTH_CLIENT_ID"]) + ", 'client_secret' => " + q(os.environ["GH_OAUTH_CLIENT_SECRET"]) + "];")
+          PY
+          lftp -c "
+            set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 30;
+            open -u \"$OVH_SFTP_USER\",\"$OVH_SFTP_PASSWORD\" sftp://$OVH_SFTP_HOST;
+            mkdir -f config-sfx1;
+            put -O config-sfx1 $RUNNER_TEMP/cfg/github-oauth.php;
+            chmod 600 config-sfx1/github-oauth.php
+          "
+          rm -rf "$RUNNER_TEMP/cfg"
 
       - name: Secrets OVH absents
         if: env.OVH_SFTP_HOST == ''
