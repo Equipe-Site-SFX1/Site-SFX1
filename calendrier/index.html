@@ -4,7 +4,9 @@
   Page autonome (copiée telle quelle par build.py, hors menu et hors sitemap tant qu'elle n'est pas annoncée).
   Les activités, le style et le script viennent de Mon espace (https://monespace.sfx1.org, module calendrier) :
   une seule source, rien à recopier ici. Seules les activités cochées « Visible au public » dans Mon espace
-  sont envoyées, et seulement quand l'interrupteur « Calendrier public » y est allumé (sinon : « indisponible »).
+  sont envoyées, et seulement quand l'interrupteur « Calendrier public » y est allumé (sinon : « pas encore disponible »).
+  Mise en page : vues « Mois » et « Année » dessinées par public.js dans #cal-public (année scolaire lue dans les données).
+  ?v=N : à augmenter quand public.css ou public.js changent dans Mon espace (le navigateur les garde 7 jours).
   Avant de l'annoncer : retirer la balise « robots » ci-dessous et ajouter le lien dans le menu (build.py).
 -->
 <html lang="fr-BE">
@@ -13,29 +15,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://monespace.sfx1.org; script-src https://monespace.sfx1.org; connect-src https://monespace.sfx1.org; font-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#7a0b22">
+<meta name="theme-color" content="#98052b">
 <title>Calendrier des activités · Collège SFX1 Verviers</title>
-<meta name="description" content="Calendrier des activités du Collège Saint-François-Xavier I à Verviers : réunions, congés, examens, sorties et événements.">
+<meta name="description" content="Calendrier des activités du Collège Saint-François-Xavier I à Verviers : événements, congés, sorties et vie scolaire.">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="https://monespace.sfx1.org/assets/calendrier/calendrier.css">
+<style>
+@font-face{font-family:"Inter";src:url(/fonts/inter-400.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Inter";src:url(/fonts/inter-600.woff) format("woff");font-weight:500 650;font-display:swap}
+@font-face{font-family:"Inter";src:url(/fonts/inter-700.woff) format("woff");font-weight:700 1000;font-display:swap}
+@font-face{font-family:"Inter Display";src:url(/fonts/interdisplay-800.woff) format("woff");font-weight:800;font-display:swap}
+body{margin:0;background:#faf7f5;color:#211d20;font-family:Inter,system-ui,sans-serif}
+.cal-haut{display:flex;align-items:center;gap:16px;max-width:1100px;margin:0 auto;padding:14px max(16px,4vw) 0}
+.cal-haut img{display:block;height:40px;width:auto}
+.cal-haut a.retour{margin-left:auto;color:#98052b;font-weight:600;text-decoration:none}
+.cal-haut a.retour:hover{text-decoration:underline}
+.cal-haut a:focus-visible{outline:3px solid #ffb347;outline-offset:2px}
+.cal-attente{max-width:1100px;margin:0 auto;padding:20px max(16px,4vw);color:#6c5a5e}
+</style>
+<link rel="stylesheet" href="https://monespace.sfx1.org/assets/calendrier/public.css?v=1">
 </head>
 <body>
-  <header id="appHeader">
-    <a href="/" aria-label="Retour au site sfx1.org"><img class="logo" alt="SFXun" src="/img/logo-sfxun.jpg" width="78" height="40"></a>
-    <nav class="cal-liens" aria-label="Liens">
-      <a href="/">← <span class="long">site </span>sfx1.org</a>
-    </nav>
-    <h1>Calendrier des Activités</h1>
-    <p>Année scolaire 2026-2027</p>
-    <div class="search-box">
-      <input type="search" id="searchInput" placeholder="🔍 Rechercher une activité, une date..." autocomplete="off" aria-label="Rechercher une activité">
-    </div>
+  <header class="cal-haut">
+    <a href="/" aria-label="Retour au site sfx1.org"><img alt="SFXun" src="/img/logo-sfxun.jpg" width="78" height="40"></a>
+    <a class="retour" href="/">← site sfx1.org</a>
   </header>
-  <div id="loader" class="loader"><div class="spinner"></div>Chargement du calendrier en cours...</div>
-  <div id="activitiesList" class="activities-list"></div>
-  <div id="toast" class="toast" style="display:none" role="status" aria-live="polite"></div>
-<script type="application/json" id="cal-donnees" data-source="https://monespace.sfx1.org/calendrier/public.json">{}</script>
-<script src="https://monespace.sfx1.org/assets/calendrier/calendrier.js"></script>
+  <main id="cal-public" data-source="https://monespace.sfx1.org/calendrier/public.json">
+    <p class="cal-attente">Chargement du calendrier…</p>
+  </main>
+<script src="https://monespace.sfx1.org/assets/calendrier/public.js?v=1"></script>
 </body>
 </html>
