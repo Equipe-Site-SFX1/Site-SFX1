@@ -43,7 +43,8 @@ PUBLIE = bool(C.get("options_site", {}).get("publication"))
 HEBERGEUR = os.environ.get("SFX1_HEBERGEUR", "netlify").strip().lower()
 if HEBERGEUR == "ovh":
     C["formulaire"]["mode"] = "ovh"
-PORTAIL = C.get("options_site", {}).get("portail_url", "espace.html")
+PORTAIL = C.get("options_site", {}).get("portail_url", "espace.html")   # portail des enseignants (page Espace numérique)
+ESPACE_URL = C.get("options_site", {}).get("monespace_url", "https://monespace.sfx1.org")   # bouton « Mon espace » (en-tête, menu mobile, Agenda)
 from urllib.parse import urlparse as _up
 _ag = C.get("agenda_app", {}).get("url", "")
 AGENDA_ORIGIN = (" " + _up(_ag).scheme + "://" + _up(_ag).netloc) if _ag.startswith("http") else ""
@@ -51,7 +52,7 @@ AGENDA_ORIGIN = (" " + _up(_ag).scheme + "://" + _up(_ag).netloc) if _ag.startsw
 MONESPACE = "https://monespace.sfx1.org"
 CAL_VERSION = "2"
 # Phrase affichée sous le titre du calendrier public (agenda.html et calendrier/index.html, data-intro).
-CAL_INTRO = ('<template id="cal-intro"><p>Cet agenda public reprend les grands rendez-vous du Collège (portes ouvertes, spectacles, congés…).</p><p>Pour le calendrier complet de la vie scolaire (voyages, réunions de parents, bulletins…), connectez-vous à <a href="https://monespace.sfx1.org/calendrier">Mon espace<span aria-hidden="true">&nbsp;→</span></a></p></template>')
+CAL_INTRO = (f'<template id="cal-intro"><p>Cet agenda public reprend les grands rendez-vous du Collège (portes ouvertes, spectacles, congés…).</p><p>Pour le calendrier complet de la vie scolaire (voyages, réunions de parents, bulletins…), connectez-vous à <a href="{ESPACE_URL}">Mon espace<span aria-hidden="true">&nbsp;→</span></a></p></template>')
 # Documents déposés via l'administration : le fichier prime sur le lien
 for _d in C["documents"]:
     if _d.get("fichier"):
@@ -315,7 +316,7 @@ def nav_html(current):
         cls = "nav-item" + (" is-section" if is_sec else "") + (" nav-po" if timed else "")
         out.append(f'<div class="{cls}"{" " + TIMED if timed else ""}><a href="{href}"{cur}>{label}{caret}</a>{sm}</div>')
     out.append(f'<div class="nav-item mobile-only"><a href="fondamental.html">École fondamentale</a></div>')
-    out.append(f'<div class="nav-item mobile-only"><a href="{PORTAIL}" target="_blank" rel="noopener noreferrer">Mon espace ↗</a></div>')
+    out.append(f'<div class="nav-item mobile-only"><a href="{ESPACE_URL}" target="_blank" rel="noopener noreferrer">Mon espace ↗</a></div>')
     return "".join(out)
 
 DEMO_NOTICE = '<div class="demo-notice" role="note">V5 · VERSION DE TEST · Formulaire actif une fois le site en ligne · Photos à autoriser avant publication publique · Les mentions <span class="tbv" style="font-size:9px">À valider</span> signalent les contenus provisoires <button type="button" data-dismiss aria-label="Masquer cet avertissement">×</button></div>'
@@ -391,7 +392,7 @@ def layout(fname, title, desc, body, current=None):
 <header class="topbar">
 <a href="index.html" class="brand" aria-label="SFXun — retour à l’accueil"><img src="img/logo-sfxun.jpg" alt="Logo SFXun – Centre Scolaire Saint-François-Xavier" width="729" height="374"></a>
 <nav class="nav" id="mainnav" aria-label="Navigation principale">{nav_html(current)}</nav>
-{salle_head()}<a class="portal" href="{PORTAIL}" target="_blank" rel="noopener noreferrer" title="Portail réservé aux enseignants (compte @sfx1.org)">Mon espace <span aria-hidden="true">↗</span><span class="sr-only"> (nouvel onglet, accès réservé aux enseignants)</span></a>
+{salle_head()}<a class="portal" href="{ESPACE_URL}" target="_blank" rel="noopener noreferrer" title="Espace connecté des élèves, parents et membres du personnel">Mon espace <span aria-hidden="true">↗</span><span class="sr-only"> (nouvel onglet)</span></a>
 <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="mainnav" aria-label="Ouvrir le menu">☰</button>
 </header>
 <main id="main" tabindex="-1">
@@ -787,7 +788,7 @@ def p_contact():
 def p_espace():
     tools = "".join(f'<a class="link-card" href="{u}" target="_blank" rel="noopener noreferrer">{t} <span aria-hidden="true">↗</span></a>' for t, u in [("Google Classroom", "https://classroom.google.com"), ("Gmail", "https://mail.google.com"), ("Google Drive", "https://drive.google.com")])
     return page_hero("Espace numérique", "Les outils du Collège.", "Le portail des enseignants et les services numériques, accessibles avec un compte @sfx1.org.", [("Espace numérique", None)]) + \
-        section("Portail des enseignants", f'<div class="portal-card"><span class="portal-ico" aria-hidden="true">🔐</span><div><h2>Portail des enseignants</h2><p class="lead">Ressources, documents internes et communications de l’établissement. L’accès est réservé aux enseignants : la connexion se fait automatiquement avec le compte Google @sfx1.org.</p></div><a class="btn" href="{PORTAIL}" target="_blank" rel="noopener noreferrer">Ouvrir le portail <span aria-hidden="true">↗</span></a></div>') + \
+        section("Portail des enseignants", f'<div class="portal-card"><span class="portal-ico" aria-hidden="true">🔐</span><div><h2>Portail des enseignants</h2><p class="lead">Ressources, documents internes et communications de l’établissement, dans Mon espace. L’accès est réservé aux membres du personnel.</p></div><a class="btn" href="{PORTAIL}" target="_blank" rel="noopener noreferrer">Ouvrir le portail <span aria-hidden="true">↗</span></a></div>') + \
         section("Élèves et enseignants", f'<div class="split"><div><h2>Les services Google du Collège.</h2><p class="lead">Classroom, messagerie et Drive, avec le compte @sfx1.org remis par l’école.</p></div><div class="stack">{tools}</div></div>', "soft")
 
 HEBERGEUR_NOM = "OVH SAS" if HEBERGEUR == "ovh" else "Netlify"
