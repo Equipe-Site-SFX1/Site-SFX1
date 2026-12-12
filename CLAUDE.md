@@ -25,7 +25,7 @@ Site **statique généré en Python** (aucun framework).
 - `data/schema.json` — normalisation dictionnaires ↔ listes pour l'interface d'administration.
 - `data/grilles.json` — grilles horaires des 2e et 3e degrés.
 - `css/v5.css` (styles), `js/site.js` (menu, filtres, formulaire, crayons d'administration, barre mobile), `img/` (photos en .jpg + .webp, variantes 800/1600), `documents/` (PDF), `fonts/`, `icons/`.
-- `admin/index.html` + `admin/config.yml` — interface d'administration **Sveltia CMS** (compatible Decap), backend GitHub sur ce dépôt. Toute nouvelle rubrique JSON doit être déclarée dans `config.yml` ET reliée à sa section via le dictionnaire `EDIT` de `build.py` (titre de la section → nom de l'entrée) pour afficher le crayon.
+- `admin/index.html` + `admin/config.yml` — interface d'administration **Sveltia CMS** (compatible Decap), backend GitHub sur ce dépôt ; bouton « Se connecter avec GitHub » géré par `admin/auth.php` sur OVH (application OAuth GitHub de l'organisation, identifiants dans `~/config-sfx1/github-oauth.php`, hors dépôt), sans Netlify. Toute nouvelle rubrique JSON doit être déclarée dans `config.yml` ET reliée à sa section via le dictionnaire `EDIT` de `build.py` (titre de la section → nom de l'entrée) pour afficher le crayon.
 - `.github/workflows/deploy-ovh.yml` — à chaque push sur `main`, GitHub Actions génère le site (`SFX1_HEBERGEUR=ovh python build.py public`) et l'envoie par SFTP dans `www/` chez OVH, ainsi que `salleducentre/` dans le dossier `salleducentre/`. Secrets du dépôt : `OVH_SFTP_HOST`, `OVH_SFTP_USER`, `OVH_SFTP_PASSWORD`.
 - `netlify.toml` — ancienne construction Netlify, encore active jusqu'à la suppression de Netlify (voir MIGRATION-OVH.md).
 - `outils/verifier-site.py` — vérification automatique (liens, ancres, images, débordements, erreurs console, bureau + mobile).
@@ -78,4 +78,4 @@ Le dossier `public/` est ignoré par git : GitHub Actions le génère lui-même.
 - Vidéos (MP4 ou chaîne YouTube) ; logos des partenaires ; vraies photos du fondamental (avec autorisations).
 - Référencement : propriété de domaine sfx1.org dans Google Search Console (TXT chez GoDaddy) + envoi de sitemap.xml. Fiche d'établissement Google : faite. Données structurées schema.org (école, site, portes ouvertes) dans `build.py`.
 - Formulaire de contact : mot de passe d'application Google de equipe.site@sfx1.org à créer, puis `~/config-sfx1/smtp.php` sur OVH.
-- Connexion à /admin/ sans Netlify (bouton GitHub via Cloudflare) pour les 4 éditeurs : equipe.site, anthony.cipolla, cedric.schmetz, bruno.dethier ; puis suppression de Netlify.
+- Connexion à /admin/ sans Netlify : `admin/auth.php` prêt ; reste l'application OAuth GitHub + `~/config-sfx1/github-oauth.php` (MIGRATION-OVH.md), test par les 4 éditeurs (equipe.site, anthony.cipolla, cedric.schmetz, bruno.dethier) ; puis suppression de Netlify.

@@ -29,7 +29,7 @@ Administrateurs prévus : anthony.cipolla@sfx1.org, cedric.schmetz@sfx1.org, que
    Formulaire : Netlify → Forms → Notifications → « Email notification » vers info@sfx1.org.
 5. **OVH (plus tard)** : construire le site avec GitHub Actions et l'envoyer par SFTP ; dans `data/contenus/formulaire.json`,
    mettre `"mode": "ovh"` (le fichier `contact.php` envoie alors les messages à info@sfx1.org).
-6. Connexion à l'administration : bouton « Se connecter avec GitHub » (ou avec un jeton personnel GitHub).
+6. Connexion à l'administration : bouton « Se connecter avec GitHub » (ou avec un jeton personnel GitHub). Depuis décembre 2026, ce bouton passe par le serveur OVH (`admin/auth.php`), plus par Netlify : mise en place dans MIGRATION-OVH.md.
 
 ## Mettre à jour le site depuis votre ordinateur
 1. Copier les nouveaux fichiers dans Documents\GitHub\Site-SFX1 (remplacer).

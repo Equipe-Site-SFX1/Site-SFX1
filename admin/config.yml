@@ -4,7 +4,10 @@ backend:
   name: github
   repo: Equipe-Site-SFX1/Site-SFX1   # dépôt GitHub du site
   branch: main
-  # Option Netlify : remplacer par  name: git-gateway  (connexion par email via Netlify)
+  # Connexion « Se connecter avec GitHub » par le serveur OVH (admin/auth.php), sans Netlify.
+  # Identifiants de l'application OAuth GitHub dans ~/config-sfx1/github-oauth.php (hors du dépôt).
+  base_url: https://sfx1.org
+  auth_endpoint: admin/auth.php
 
 locale: fr
 site_url: https://sfx1.org
