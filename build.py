@@ -316,7 +316,7 @@ def nav_html(current):
         cls = "nav-item" + (" is-section" if is_sec else "") + (" nav-po" if timed else "")
         out.append(f'<div class="{cls}"{" " + TIMED if timed else ""}><a href="{href}"{cur}>{label}{caret}</a>{sm}</div>')
     out.append(f'<div class="nav-item mobile-only"><a href="fondamental.html">École fondamentale</a></div>')
-    out.append(f'<div class="nav-item mobile-only"><a href="{ESPACE_URL}" target="_blank" rel="noopener noreferrer">Mon espace ↗</a></div>')
+    out.append(f'<div class="nav-item nav-espace"><a href="{ESPACE_URL}" target="_blank" rel="noopener noreferrer">Mon espace <span aria-hidden="true">↗</span><span class="sr-only"> (nouvel onglet)</span></a></div>')
     return "".join(out)
 
 DEMO_NOTICE = '<div class="demo-notice" role="note">V5 · VERSION DE TEST · Formulaire actif une fois le site en ligne · Photos à autoriser avant publication publique · Les mentions <span class="tbv" style="font-size:9px">À valider</span> signalent les contenus provisoires <button type="button" data-dismiss aria-label="Masquer cet avertissement">×</button></div>'
