@@ -68,7 +68,7 @@
       <h3 style="margin-top:0;color:#7c1930">Plan de salle</h3>
       <div class="guestbox">
         <strong>Places invités</strong>
-        <p class="small" style="margin:6px 0 8px">Cliquez sur des sièges libres du plan (verts, violets ou emplacement PMR) pour les sélectionner.</p>
+        <p class="small" style="margin:6px 0 8px">Cliquez sur des sièges libres du plan (verts ou emplacement PMR) pour les sélectionner.</p>
         <div id="guestSel" class="small" style="margin-bottom:8px">Aucun siège sélectionné.</div>
         <input id="guestName" placeholder="Nom des invités (ex. Invités direction)">
         <input id="guestEmail" placeholder="E-mail (facultatif)">
@@ -77,11 +77,12 @@
       </div>
       <div class="relbox">
         <strong>Libérer des places pour la liste d’attente</strong>
-        <p class="small" style="margin:6px 0 8px">Cliquez sur des sièges occupés (rouges, jaunes ou emplacement PMR occupé) : ils s’entourent en rouge. Places invités → remises en vente · places payées → désistement (remboursement éventuel à faire à la main) · virement / sur place → places retirées, montant recalculé · paiement Stripe en cours → toutes ses places uniquement.</p>
+        <p class="small" style="margin:6px 0 8px">Cliquez sur des sièges occupés (rouges, jaunes, emplacement PMR occupé) ou sur des sièges accompagnants PMR violets : ils s’entourent en rouge. Places invités → remises en vente · places payées → désistement (remboursement éventuel à faire à la main) · virement / sur place → places retirées, montant recalculé · paiement Stripe en cours → toutes ses places uniquement.</p>
         <div id="relSel" class="small" style="margin-bottom:8px">Aucune place occupée sélectionnée.</div>
+        <div id="accForces" class="small" style="margin-bottom:8px"></div>
         <div class="topbar" style="margin:4px 0 0"><button id="relBtn" class="danger" onclick="releaseForWait()" disabled>Libérer pour la liste d’attente</button><button class="secondary" onclick="clearRel()">Effacer la sélection</button></div>
       </div>
-      <p class="small">Vert = libre · Rouge = réservé · Jaune = invités · Violet = accompagnants PMR · Bleu = emplacement PMR · Contour bleu = sélection invités · Contour rouge = sélection à libérer.</p>
+      <p class="small">Vert = libre · Rouge = réservé · Jaune = invités · Violet = accompagnants PMR (réservés aux fauteuils ; cliquer pour les libérer) · Bleu = emplacement PMR · Contour bleu = sélection invités · Contour rouge = sélection à libérer.</p>
       <div class="mapwrap"><div class="stage">SCÈNE</div><div id="seatMap">Chargement…</div></div>
     </section>
     <section class="card waitcard">
@@ -116,7 +117,7 @@ function renderEntries(){const q=document.getElementById('search').value.toLower
   document.getElementById('entries').innerHTML=html||'Aucune réservation.';
   document.getElementById('countInfo').textContent=rows.length+' / '+(dashboard.entries||[]).length+' réservation(s) affichée(s)';}
 // Siège libre → sélection invités (contour bleu) · siège occupé → sélection à libérer pour la liste d'attente (contour rouge).
-function seatCell(s){const free=s.kind==='free'||s.kind==='pmr_reserved',o=s.owner||{},occ=!free&&!!o.ref,on=free?sel.has(s.label):relSel.has(s.label);
+function seatCell(s){const free=s.kind==='free',o=s.owner||{},occ=(!free&&!!o.ref)||s.kind==='pmr_reserved',on=free?sel.has(s.label):relSel.has(s.label);
   const title=s.label+(s.reservedForPMR?' · accompagnant PMR':'')+(s.kind==='guest'?' · invités : '+s.guest:'')+(occ&&s.kind!=='guest'?' · '+o.who+' ('+o.ref+', '+o.status+')':'');
   const click=free?`onclick="toggleSeat('${s.label}')"`:occ?`onclick="toggleRel('${s.label}')"`:'';
   return `<div class="seat ${s.kind}${free||occ?' click':''}${on?(free?' sel':' rsel'):''}" title="${esc(title)}" aria-label="${esc(title)}" ${click}>${esc(s.number)}</div>`;}
@@ -134,18 +135,22 @@ function toggleSeat(label){sel.has(label)?sel.delete(label):sel.add(label);rende
 function toggleGuest(ref,label){const g=guestSel[ref]=guestSel[ref]||new Set();g.has(label)?g.delete(label):g.add(label);renderMap(dashboard.seatMap);renderEntries();}
 function clearSel(){sel.clear();renderMap(dashboard.seatMap);}
 const relSel=new Set();
-const REL_LABEL={PAYE:'payée → désistement',INVITE:'invités',ATTENTE_VIREMENT:'virement en attente',A_PAYER_SUR_PLACE:'paiement sur place',ATTENTE_STRIPE:'paiement Stripe en cours',ATTENTE_SUMUP:'paiement SumUp en cours',A_VERIFIER:'à vérifier'};
+const REL_LABEL={ACC:'réservé aux PMR → remis à disposition',PAYE:'payée → désistement',INVITE:'invités',ATTENTE_VIREMENT:'virement en attente',A_PAYER_SUR_PLACE:'paiement sur place',ATTENTE_STRIPE:'paiement Stripe en cours',ATTENTE_SUMUP:'paiement SumUp en cours',A_VERIFIER:'à vérifier'};
 function ownerOf(label){const m=dashboard.seatMap;if(!m)return null;const p=m.pmr.find(x=>x.label===label);if(p)return p.occupied&&p.owner&&p.owner.ref?p.owner:null;
-  for(const r of m.rows){const s=r.seats.find(x=>x.label===label);if(s)return s.owner&&s.owner.ref&&s.kind!=='free'&&s.kind!=='pmr_reserved'?s.owner:null;}return null;}
+  for(const r of m.rows){const s=r.seats.find(x=>x.label===label);if(s){if(s.kind==='pmr_reserved')return {ref:'',who:'Siège accompagnant PMR libre',status:'ACC'};return s.owner&&s.owner.ref&&s.kind!=='free'?s.owner:null;}}return null;}
 function toggleRel(label){relSel.has(label)?relSel.delete(label):relSel.add(label);renderMap(dashboard.seatMap);}
 function clearRel(){relSel.clear();renderMap(dashboard.seatMap);}
 function relGroups(){const g={};[...relSel].forEach(l=>{const o=ownerOf(l);if(!o)return;(g[o.ref]=g[o.ref]||{o,l:[]}).l.push(l);});return g;}
 function renderRel(){const el=document.getElementById('relSel');if(!el)return;const g=relGroups(),k=Object.keys(g),n=k.reduce((t,r)=>t+g[r].l.length,0);
-  el.innerHTML=n?'<strong>'+n+' place(s) sélectionnée(s) :</strong><br>'+k.map(r=>esc(g[r].l.join(', '))+' — '+esc(g[r].o.who||'?')+' · '+esc(r)+' · '+esc(REL_LABEL[g[r].o.status]||g[r].o.status)).join('<br>'):'Aucune place occupée sélectionnée.';
-  const b=document.getElementById('relBtn');if(b){b.disabled=!n;b.textContent='Libérer pour la liste d’attente'+(n?' ('+n+')':'');}}
+  el.innerHTML=n?'<strong>'+n+' place(s) sélectionnée(s) :</strong><br>'+k.map(r=>esc(g[r].l.join(', '))+' — '+esc(g[r].o.who||'?')+(r?' · '+esc(r):'')+' · '+esc(REL_LABEL[g[r].o.status]||g[r].o.status)).join('<br>'):'Aucune place occupée sélectionnée.';
+  const b=document.getElementById('relBtn');if(b){b.disabled=!n;b.textContent='Libérer pour la liste d’attente'+(n?' ('+n+')':'');}
+  const af=(dashboard.seatMap&&dashboard.seatMap.accForces)||[],ae=document.getElementById('accForces');
+  if(ae)ae.innerHTML=af.length?'Sièges accompagnants PMR remis à disposition : <strong>'+esc(af.join(', '))+'</strong> <button class="secondary" style="padding:5px 9px;font-size:12px" onclick="reserveAcc()">Remettre en réserve PMR</button>':'';}
+function reserveAcc(){if(!confirm('Remettre en réserve PMR les sièges accompagnants libérés à la main ?\n\nCeux déjà attribués entre-temps restent attribués.'))return;
+  setMsg('En cours…');google.script.run.withSuccessHandler(m=>{setMsg(m);reload();}).withFailureHandler(e=>setMsg(e&&e.message?e.message:'Erreur serveur',true)).reserverAccompagnants();}
 function releaseForWait(){const g=relGroups(),k=Object.keys(g),l=[].concat(...k.map(r=>g[r].l));if(!l.length)return;
   const paid=k.some(r=>g[r].o.status==='PAYE');
-  if(!confirm('Libérer '+l.length+' place(s) pour la liste d’attente ?\n\n'+k.map(r=>'• '+g[r].l.join(', ')+' — '+(g[r].o.who||'')+' ('+r+', '+(REL_LABEL[g[r].o.status]||g[r].o.status)+')').join('\n')+
+  if(!confirm('Libérer '+l.length+' place(s) pour la liste d’attente ?\n\n'+k.map(r=>'• '+g[r].l.join(', ')+' — '+(g[r].o.who||'')+' ('+(r?r+', ':'')+(REL_LABEL[g[r].o.status]||g[r].o.status)+')').join('\n')+
     (paid?'\n\n⚠️ Places PAYÉES : remboursement éventuel à faire manuellement (Stripe…).':'')+'\n\nAucun e-mail n’est envoyé aux personnes concernées. Tant que la liste d’attente est active, ces places ne sont proposées qu’aux inscrits.'))return;
   setMsg('Libération en cours…');document.getElementById('relBtn').disabled=true;
   google.script.run.withSuccessHandler(m=>{relSel.clear();setMsg(m,/⚠️/.test(m));reload();}).withFailureHandler(e=>{setMsg(e&&e.message?e.message:'Erreur serveur',true);reload();}).libererSiegesPlan(l);}

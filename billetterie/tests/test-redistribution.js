@@ -147,5 +147,12 @@ __assert(W().Alice.status==='EN_ATTENTE','Alice remise en attente, rien envoyé'
 console.log('10. Contrôle : aucun siège attribué deux fois');
 const seen={};let dup=0;data_().forEach(r=>{if(ACTIVE.includes(String(r[C.STATUS])))seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])).forEach(s=>{if(seen[s])dup++;seen[s]=1;});});__assert(dup===0,'aucun doublon');
 const plan=seatMap_();__assert(plan.rows[0].seats.find(s=>s.label==='A3').owner.ref==='INV-AAAAAAAA','plan admin : propriétaire des sièges');
+console.log('11. Sièges accompagnants PMR (violets)');
+const avant=listeAttente().libres;__assert(seatMap_().rows.find(r=>r.letter==='J').seats.find(s=>s.label==='J1').kind==='pmr_reserved','J1 violet (réservé PMR) avant');
+console.log('   '+libererSiegesPlan(['J1','J2']).replace(/\\n/g,' | '));
+__assert(listeAttente().libres===avant+2,'J1 et J2 comptés dans les places libres (+2)');
+__assert(seatMap_().rows.find(r=>r.letter==='J').seats.find(s=>s.label==='J1').kind==='free','J1 devient libre (vert)');
+__assert(accLiberes_(booked_(data_()),config_().debut).has('J2'),'J2 attribuable par le placement');
+reserverAccompagnants();__assert(listeAttente().libres===avant,'remis en réserve PMR');
 console.log('\\nTOUS LES TESTS SONT PASSÉS');
 }`);

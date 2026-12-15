@@ -112,12 +112,15 @@ function isAcc_(id){return ACC_LEFT.includes(id)||ACC_RIGHT.includes(id);}
 function accLabels_(){return ACC_LEFT.concat(ACC_RIGHT).map(labelById_);}
 /** Sièges accompagnants remis en vente au public (étiquettes), selon l'heure du spectacle et les emplacements PMR réservés. */
 function accLiberes_(busy,debut,now){
-  const out=new Set();if(!(debut instanceof Date)||isNaN(debut.getTime()))return out;
+  // Sièges accompagnants libérés à la main par l'administration (panneau > plan > « Libérer pour la liste d'attente »).
+  const out=accForces_();if(!(debut instanceof Date)||isNaN(debut.getTime()))return out;
   const h=(debut.getTime()-(now||new Date()).getTime())/3600000;
   if(h<=24)accLabels_().forEach(l=>out.add(l));
   else if(h<=72&&!busy.pmr.size)ACC_LEFT.map(labelById_).forEach(l=>out.add(l));
   return out;
 }
+const ACC_FORCE_KEY='SFX_ACC_LIBERES';
+function accForces_(){let s='';try{s=props_().getProperty(ACC_FORCE_KEY)||'';}catch(e){}const ok=new Set(accLabels_());return new Set(s.split(',').map(x=>x.trim()).filter(x=>ok.has(x)));}
 function candidates_(reserved,liberes){liberes=liberes||new Set();return SEAT_ROWS.filter(x=>(!isAcc_(x[0])||liberes.has(x[1]+x[2]))&&!reserved.has(x[1]+x[2]));}
 /** Nombre de places proposées au public (hors emplacements fauteuil). */
 function placesLibres_(busy,liberes){return candidates_(busy.seats,liberes).length;}
@@ -980,8 +983,18 @@ function libererSiegesPlan(list){admin_();
     if(!r){deja.push(s);return;}(parRef[String(r[C.REF])]=parRef[String(r[C.REF])]||[]).push(s);});
   const ok=[],err=[];
   Object.keys(parRef).forEach(ref=>{try{ok.push(libererSiegesRef_(ref,parRef[ref]));}catch(e){err.push(ref+' : '+e.message);}});
-  if(deja.length)ok.push('Déjà libres : '+deja.join(', ')+'.');
+  // Sièges accompagnants PMR sélectionnés et libres après l'opération : remis à disposition du public et de la liste d'attente.
+  const acc=new Set(accLabels_()),busy=booked_(data_()),accPick=pick.filter(s=>acc.has(s)&&!busy.seats.has(s));
+  if(accPick.length){const f=accForces_();accPick.forEach(s=>f.add(s));props_().setProperty(ACC_FORCE_KEY,[...f].join(','));viderCache_();
+    log_('-','ACCOMPAGNANTS_LIBERES',Session.getActiveUser().getEmail()+' · '+accPick.join(', '));
+    ok.push('Sièges accompagnants PMR remis à disposition : '+accPick.join(', ')+'.'+(attenteActive_().length?(redistributionActive_()?' Ils seront proposés à la liste d’attente.':' Lancez la redistribution pour les proposer à la liste d’attente.'):''));}
+  const dejaLibres=deja.filter(s=>!acc.has(s));
+  if(dejaLibres.length)ok.push('Déjà libres : '+dejaLibres.join(', ')+'.');
   return ok.join('\n')+(err.length?'\n⚠️ NON libérées — '+err.join('\n⚠️ '):'');}
+/** ADMIN : remet en réserve PMR les sièges accompagnants libérés à la main (ceux encore libres redeviennent violets). */
+function reserverAccompagnants(){admin_();const f=accForces_();if(!f.size)return 'Aucun siège accompagnant n’avait été libéré.';
+  props_().deleteProperty(ACC_FORCE_KEY);viderCache_();log_('-','ACCOMPAGNANTS_RESERVES',Session.getActiveUser().getEmail()+' · '+[...f].join(', '));
+  return 'Sièges accompagnants remis en réserve PMR : '+[...f].join(', ')+' (ceux déjà attribués entre-temps restent attribués).';}
 function libererSiegesRef_(ref,labels){
   const r=data_().find(x=>String(x[C.REF])===ref);if(!r)throw Error('réservation introuvable.');
   const st=String(r[C.STATUS]),mode=String(r[C.MODE]),tout=seatList_(r[C.SEATS]).concat(seatList_(r[C.PMRSLOTS])),complet=tout.every(s=>labels.indexOf(s)>=0);
@@ -1125,7 +1138,7 @@ function seatMap_(rows){
       {label:'PMR1',occupied:busy.pmr.has('PMR1'),guest:guest.PMR1?guest.PMR1.name:'',owner:own('PMR1')},
       {label:'PMR2',occupied:busy.pmr.has('PMR2'),guest:guest.PMR2?guest.PMR2.name:'',owner:own('PMR2')}
     ],
-    accompanists:{left:ACC_LEFT.map(labelById_),right:ACC_RIGHT.map(labelById_)},
+    accompanists:{left:ACC_LEFT.map(labelById_),right:ACC_RIGHT.map(labelById_)},accForces:[...accForces_()],
     updatedAt:Utilities.formatDate(new Date(),'Europe/Brussels','dd/MM/yyyy HH:mm')
   };
 }
