@@ -25,6 +25,10 @@
     .waitcard{grid-column:1/-1}.waitkpi{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 12px}.waitkpi div{background:#f6eef1;border-radius:12px;padding:9px 14px;font-size:12px;color:#6f6770;font-weight:700}.waitkpi b{font-size:20px;color:var(--dark);margin-right:5px}.waitkpi .free{background:#dcfce7}.waitkpi .free b{color:#166534}
     .witem{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;margin:8px 0}.witem.done{opacity:.55}.wrank{font-size:22px;font-weight:800;color:var(--wine);text-align:center}.wacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.wacts button{padding:8px 11px;font-size:12px}
     .badge.wa{background:#f1f1f3;color:#555}.badge.ws{background:#fef3c7;color:#92400e}.badge.wc{background:#dbeafe;color:#1e40af}.badge.wb{background:#dcfce7;color:#166534}.badge.wn{background:#fee2e2;color:#991b1b}
+    .seat.rsel,.pmrslot.rsel{outline:3px solid #dc2626;outline-offset:1px;opacity:.75}.seat.occupied.click{cursor:pointer}
+    .relbox{border:1px solid #fecaca;background:#fff5f5;border-radius:14px;padding:14px;margin-bottom:14px}#message{white-space:pre-line}
+    .redist{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);background:#fcf8f9;border-radius:14px;padding:10px 14px;margin:10px 0}
+    .badge.wp{background:#ede9fe;color:#5b21b6}.waitkpi .prop{background:#ede9fe}.waitkpi .prop b{color:#5b21b6}
     @media (max-width:960px){main{grid-template-columns:1fr}}
   </style>
 </head>
@@ -64,19 +68,26 @@
       <h3 style="margin-top:0;color:#7c1930">Plan de salle</h3>
       <div class="guestbox">
         <strong>Places invités</strong>
-        <p class="small" style="margin:6px 0 8px">Cliquez sur des sièges libres du plan (verts, violets ou emplacement PMR) pour les sélectionner. Cliquez sur un siège jaune pour le sélectionner en vue d’une remise en vente.</p>
+        <p class="small" style="margin:6px 0 8px">Cliquez sur des sièges libres du plan (verts, violets ou emplacement PMR) pour les sélectionner.</p>
         <div id="guestSel" class="small" style="margin-bottom:8px">Aucun siège sélectionné.</div>
         <input id="guestName" placeholder="Nom des invités (ex. Invités direction)">
         <input id="guestEmail" placeholder="E-mail (facultatif)">
         <input id="guestNote" placeholder="Remarque (facultatif)">
         <div class="topbar" style="margin:4px 0 0"><button onclick="blockGuests()">Bloquer pour invités</button><button class="secondary" onclick="clearSel()">Effacer la sélection</button></div>
       </div>
-      <p class="small">Vert = libre · Rouge = réservé · Jaune = invités · Violet = accompagnants PMR · Bleu = emplacement PMR.</p>
+      <div class="relbox">
+        <strong>Libérer des places pour la liste d’attente</strong>
+        <p class="small" style="margin:6px 0 8px">Cliquez sur des sièges occupés (rouges, jaunes ou emplacement PMR occupé) : ils s’entourent en rouge. Places invités → remises en vente · places payées → désistement (remboursement éventuel à faire à la main) · virement / sur place → places retirées, montant recalculé · paiement Stripe en cours → toutes ses places uniquement.</p>
+        <div id="relSel" class="small" style="margin-bottom:8px">Aucune place occupée sélectionnée.</div>
+        <div class="topbar" style="margin:4px 0 0"><button id="relBtn" class="danger" onclick="releaseForWait()" disabled>Libérer pour la liste d’attente</button><button class="secondary" onclick="clearRel()">Effacer la sélection</button></div>
+      </div>
+      <p class="small">Vert = libre · Rouge = réservé · Jaune = invités · Violet = accompagnants PMR · Bleu = emplacement PMR · Contour bleu = sélection invités · Contour rouge = sélection à libérer.</p>
       <div class="mapwrap"><div class="stage">SCÈNE</div><div id="seatMap">Chargement…</div></div>
     </section>
     <section class="card waitcard">
       <div class="row"><h3 style="margin:0;color:#7c1930">Liste d’attente</h3><div class="topbar" style="margin:0"><button class="secondary" onclick="loadWait()">Actualiser</button><button class="secondary" onclick="exportWait()">Exporter la liste (CSV)</button></div></div>
-      <p class="small">Tant qu’au moins une personne est « en attente », « lien envoyé » ou « appelée », la billetterie publique reste « Complet ». Les places libérées ne sont réservables qu’avec le lien personnel envoyé ci-dessous (dans l’ordre des inscriptions). Vous recevez un e-mail d’alerte quand des places se libèrent.</p>
+      <p class="small">Tant qu’au moins une personne est « en attente », « lien envoyé », « appelée » ou a une « proposition envoyée », la billetterie publique reste « Complet » : les places libérées ne sont réservables qu’avec un lien personnel. Redistribution automatique : les places libres sont proposées par e-mail dans l’ordre d’inscription (places demandées, ou les dernières places restantes si moins) ; sans paiement Stripe dans le délai, ou en cas de refus, elles passent à la personne suivante. Les liens personnels fonctionnent même si la vente est terminée.</p>
+      <div id="redistBar" class="redist"></div>
       <div id="waitKpi" class="waitkpi"></div>
       <div id="waitMsg" class="message"></div>
       <div id="waitList">Chargement…</div>
@@ -104,23 +115,40 @@ function renderEntries(){const q=document.getElementById('search').value.toLower
     return `<div class="item"><div class="row"><div><strong>${esc(r.name)}</strong> · ${esc(r.ref)}<div class="meta">${esc(r.email)}${r.phone?' · '+esc(r.phone):''} · ${esc(r.count)} personne(s) · PMR ${esc(r.pmr)} · ${esc(r.date)}${r.expires&&r.status!=='PAYE'?' · échéance '+esc(r.expires):''}</div></div><div>${statusBadge(r.status)}</div></div><div class="chips">${r.status==='INVITE'||r.status==='PAYE'?guestChips(r):seatChips(r.seats)+seatChips(r.spaces,'pmr')}</div>${r.status==='INVITE'?'<div class="small" style="margin-top:4px">Cliquez sur une place pour la sélectionner.</div>':r.status==='PAYE'?'<div class="small" style="margin-top:4px">Désistement partiel : cliquez sur les places à libérer.</div>':''}<div class="statusline"><strong>${esc(r.amount)} €</strong> · ${esc(MODE_LABEL[r.mode]||r.mode)} · confirmation e-mail : ${esc(r.mail||'—')}</div>${r.note?`<div class="note">${esc(r.note)}</div>`:''}${acts.length?`<div class="topbar" style="margin-top:10px">${acts.join('')}</div>`:''}</div>`;}).join('');
   document.getElementById('entries').innerHTML=html||'Aucune réservation.';
   document.getElementById('countInfo').textContent=rows.length+' / '+(dashboard.entries||[]).length+' réservation(s) affichée(s)';}
-function seatCell(s){const free=s.kind==='free'||s.kind==='pmr_reserved',g=s.kind==='guest',on=free?sel.has(s.label):(g&&guestSel[s.guestRef]&&guestSel[s.guestRef].has(s.label));
-  const title=s.label+(s.reservedForPMR?' · accompagnant PMR':'')+(g?' · invités : '+s.guest:'');
-  const click=free?`onclick="toggleSeat('${s.label}')"`:g?`onclick="toggleGuest('${esc(s.guestRef)}','${s.label}')"`:'';
-  return `<div class="seat ${s.kind}${free||g?' click':''}${on?' sel':''}" title="${esc(title)}" aria-label="${esc(title)}" ${click}>${esc(s.number)}</div>`;}
-function pmrCell(p){const ref=p.guest?guestRefOf(p.label):'',free=!p.occupied,on=free?sel.has(p.label):(ref&&guestSel[ref]&&guestSel[ref].has(p.label));
-  const click=free?`onclick="toggleSeat('${p.label}')"`:ref?`onclick="toggleGuest('${esc(ref)}','${p.label}')"`:'';
-  return `<div class="pmrslot ${p.guest?'guest':p.occupied?'occupied':'free'}${free||ref?' click':''}${on?' sel':''}" title="${esc(p.guest?'Invités : '+p.guest:p.label)}" ${click}>${esc(p.label)}</div>`;}
+// Siège libre → sélection invités (contour bleu) · siège occupé → sélection à libérer pour la liste d'attente (contour rouge).
+function seatCell(s){const free=s.kind==='free'||s.kind==='pmr_reserved',o=s.owner||{},occ=!free&&!!o.ref,on=free?sel.has(s.label):relSel.has(s.label);
+  const title=s.label+(s.reservedForPMR?' · accompagnant PMR':'')+(s.kind==='guest'?' · invités : '+s.guest:'')+(occ&&s.kind!=='guest'?' · '+o.who+' ('+o.ref+', '+o.status+')':'');
+  const click=free?`onclick="toggleSeat('${s.label}')"`:occ?`onclick="toggleRel('${s.label}')"`:'';
+  return `<div class="seat ${s.kind}${free||occ?' click':''}${on?(free?' sel':' rsel'):''}" title="${esc(title)}" aria-label="${esc(title)}" ${click}>${esc(s.number)}</div>`;}
+function pmrCell(p){const free=!p.occupied,o=p.owner||{},occ=!free&&!!o.ref,on=free?sel.has(p.label):relSel.has(p.label);
+  const click=free?`onclick="toggleSeat('${p.label}')"`:occ?`onclick="toggleRel('${p.label}')"`:'';
+  return `<div class="pmrslot ${p.guest?'guest':p.occupied?'occupied':'free'}${free||occ?' click':''}${on?(free?' sel':' rsel'):''}" title="${esc(p.guest?'Invités : '+p.guest:occ?p.label+' · '+o.who+' ('+o.ref+')':p.label)}" ${click}>${esc(p.label)}</div>`;}
 function guestRefOf(label){const e=(dashboard.entries||[]).find(r=>r.status==='INVITE'&&String(r.spaces).split(',').map(x=>x.trim()).includes(label));return e?e.ref:'';}
 function renderMap(data){if(!data||!data.rows){document.getElementById('seatMap').textContent='Plan indisponible.';return;} dashboard.seatMap=data;
   const pmr=`<div class="pmrzone"><strong>Passage (amphithéâtre) · espace PMR</strong><div class="small">Entre les rangées I et J</div><div class="pmrslots">${data.pmr.map(pmrCell).join('')}</div><div class="small" style="margin-top:8px">Accompagnants PMR : ${data.accompanists.left.join(', ')} • ${data.accompanists.right.join(', ')}</div></div>`;
   let html='';data.rows.forEach(r=>{html+=`<div class="seatrow"><div class="rowlabel">${r.letter}</div><div class="seatgrid">${r.seats.map(seatCell).join('')}</div><div class="rowlabel">${r.letter}</div></div>`;if(r.letter==='I')html+=pmr;});
-  document.getElementById('seatMap').innerHTML=(html||pmr)+`<p class="small">Mis à jour : ${esc(data.updatedAt||'')}</p>`;renderSel();}
+  document.getElementById('seatMap').innerHTML=(html||pmr)+`<p class="small">Mis à jour : ${esc(data.updatedAt||'')}</p>`;renderSel();renderRel();}
 const sel=new Set(),guestSel={};
 function isFreeNow(label){const m=dashboard.seatMap;if(!m)return false;if(/^PMR/.test(label))return m.pmr.some(p=>p.label===label&&!p.occupied);return m.rows.some(r=>r.seats.some(s=>s.label===label&&(s.kind==='free'||s.kind==='pmr_reserved')));}
 function toggleSeat(label){sel.has(label)?sel.delete(label):sel.add(label);renderMap(dashboard.seatMap);}
 function toggleGuest(ref,label){const g=guestSel[ref]=guestSel[ref]||new Set();g.has(label)?g.delete(label):g.add(label);renderMap(dashboard.seatMap);renderEntries();}
 function clearSel(){sel.clear();renderMap(dashboard.seatMap);}
+const relSel=new Set();
+const REL_LABEL={PAYE:'payée → désistement',INVITE:'invités',ATTENTE_VIREMENT:'virement en attente',A_PAYER_SUR_PLACE:'paiement sur place',ATTENTE_STRIPE:'paiement Stripe en cours',ATTENTE_SUMUP:'paiement SumUp en cours',A_VERIFIER:'à vérifier'};
+function ownerOf(label){const m=dashboard.seatMap;if(!m)return null;const p=m.pmr.find(x=>x.label===label);if(p)return p.occupied&&p.owner&&p.owner.ref?p.owner:null;
+  for(const r of m.rows){const s=r.seats.find(x=>x.label===label);if(s)return s.owner&&s.owner.ref&&s.kind!=='free'&&s.kind!=='pmr_reserved'?s.owner:null;}return null;}
+function toggleRel(label){relSel.has(label)?relSel.delete(label):relSel.add(label);renderMap(dashboard.seatMap);}
+function clearRel(){relSel.clear();renderMap(dashboard.seatMap);}
+function relGroups(){const g={};[...relSel].forEach(l=>{const o=ownerOf(l);if(!o)return;(g[o.ref]=g[o.ref]||{o,l:[]}).l.push(l);});return g;}
+function renderRel(){const el=document.getElementById('relSel');if(!el)return;const g=relGroups(),k=Object.keys(g),n=k.reduce((t,r)=>t+g[r].l.length,0);
+  el.innerHTML=n?'<strong>'+n+' place(s) sélectionnée(s) :</strong><br>'+k.map(r=>esc(g[r].l.join(', '))+' — '+esc(g[r].o.who||'?')+' · '+esc(r)+' · '+esc(REL_LABEL[g[r].o.status]||g[r].o.status)).join('<br>'):'Aucune place occupée sélectionnée.';
+  const b=document.getElementById('relBtn');if(b){b.disabled=!n;b.textContent='Libérer pour la liste d’attente'+(n?' ('+n+')':'');}}
+function releaseForWait(){const g=relGroups(),k=Object.keys(g),l=[].concat(...k.map(r=>g[r].l));if(!l.length)return;
+  const paid=k.some(r=>g[r].o.status==='PAYE');
+  if(!confirm('Libérer '+l.length+' place(s) pour la liste d’attente ?\n\n'+k.map(r=>'• '+g[r].l.join(', ')+' — '+(g[r].o.who||'')+' ('+r+', '+(REL_LABEL[g[r].o.status]||g[r].o.status)+')').join('\n')+
+    (paid?'\n\n⚠️ Places PAYÉES : remboursement éventuel à faire manuellement (Stripe…).':'')+'\n\nAucun e-mail n’est envoyé aux personnes concernées. Tant que la liste d’attente est active, ces places ne sont proposées qu’aux inscrits.'))return;
+  setMsg('Libération en cours…');document.getElementById('relBtn').disabled=true;
+  google.script.run.withSuccessHandler(m=>{relSel.clear();setMsg(m,/⚠️/.test(m));reload();}).withFailureHandler(e=>{setMsg(e&&e.message?e.message:'Erreur serveur',true);reload();}).libererSiegesPlan(l);}
 function renderSel(){const el=document.getElementById('guestSel');if(!el)return;const l=[...sel];el.innerHTML=l.length?'<strong>'+l.length+' sélectionné(s) :</strong> '+l.map(esc).join(', '):'Aucun siège sélectionné.';}
 function guestChips(r){const g=guestSel[r.ref]||new Set();return String(r.seats||'').split(',').concat(String(r.spaces||'').split(',')).map(x=>x.trim()).filter(Boolean).map(x=>`<span class="chip ${r.status==='PAYE'?'pick':'guest'}${g.has(x)?' sel':''}" onclick="toggleGuest('${esc(r.ref)}','${esc(x)}')">${esc(x)}</span>`).join('');}
 function blockGuests(){const l=[...sel],name=document.getElementById('guestName').value.trim();if(!l.length){setMsg('Sélectionnez d’abord des sièges sur le plan.',true);return;}if(name.length<2){setMsg('Indiquez le nom des invités.',true);return;}
@@ -134,34 +162,41 @@ function releaseGuests(ref,all){const l=all?[]:[...(guestSel[ref]||[])];if(!all&
   if(!confirm(all?'Remettre en vente TOUTES les places invités de '+ref+' ?':'Remettre en vente '+l.join(', ')+' ?'))return;
   setMsg('Remise en vente…');google.script.run.withSuccessHandler(m=>{delete guestSel[ref];setMsg(m);reload();}).withFailureHandler(e=>setMsg(e&&e.message?e.message:'Erreur serveur',true)).libererInvites(ref,l);}
 let waitData={entries:[],libres:0};
-const WAIT_LABEL={EN_ATTENTE:['En attente','wa'],LIEN_ENVOYE:['Lien envoyé','ws'],APPELE:['Appelé(e)','wc'],A_RESERVE:['A réservé','wb'],PLUS_INTERESSE:['Plus intéressé(e)','wn']};
-const WAIT_ACTIFS=['EN_ATTENTE','LIEN_ENVOYE','APPELE'];
+const WAIT_LABEL={EN_ATTENTE:['En attente','wa'],LIEN_ENVOYE:['Lien envoyé','ws'],APPELE:['Appelé(e)','wc'],A_RESERVE:['A réservé','wb'],PLUS_INTERESSE:['Plus intéressé(e)','wn'],PROPOSITION:['Proposition envoyée','wp'],DELAI_DEPASSE:['Délai dépassé','wn'],REFUSE:['A refusé','wn']};
+const WAIT_ACTIFS=['EN_ATTENTE','LIEN_ENVOYE','APPELE','PROPOSITION'];
 function waitMsg(t,err){const el=document.getElementById('waitMsg');el.textContent=t||'';el.style.color=err?'#b91c1c':'#166534';}
 function loadWait(){google.script.run.withSuccessHandler(d=>{waitData=d||{entries:[],libres:0};renderWait();}).withFailureHandler(e=>{document.getElementById('waitList').textContent=e&&e.message?e.message:'Erreur serveur';}).listeAttente();}
-function renderWait(){const E=waitData.entries||[],act=E.filter(x=>WAIT_ACTIFS.includes(x.status));
-  document.getElementById('waitKpi').innerHTML=`<div><b>${act.length}</b>en attente</div><div><b>${act.reduce((t,x)=>t+Number(x.places||0),0)}</b>places demandées</div><div class="free"><b>${Number(waitData.libres)||0}</b>places libres</div>`;
+function renderWait(){const E=waitData.entries||[],act=E.filter(x=>WAIT_ACTIFS.includes(x.status)),attend=E.filter(x=>x.status==='EN_ATTENTE'),prop=E.filter(x=>x.status==='PROPOSITION'),on=!!waitData.redistribution,delai=Number(waitData.delai)||48;
+  document.getElementById('redistBar').innerHTML=`<div><strong>Redistribution automatique :</strong> <span class="salestate ${on?'on':'off'}">${on?'ACTIVE':'EN PAUSE'}</span> <span class="small">ordre d’inscription · ${delai} h pour payer (Stripe) · contrôle toutes les 5 min</span></div><div class="topbar" style="margin:0">${on?'<button class="secondary" onclick="redistGo(true)">Passage immédiat</button><button class="danger" onclick="redistPause()">Mettre en pause</button>':'<button onclick="redistGo(false)">Lancer la redistribution</button>'}</div>`;
+  document.getElementById('waitKpi').innerHTML=`<div><b>${attend.length}</b>en attente</div><div><b>${attend.reduce((t,x)=>t+Number(x.places||0),0)}</b>places demandées</div><div class="prop"><b>${prop.length}</b>proposition(s) ouverte(s) · ${prop.reduce((t,x)=>t+Number(x.offer||0),0)} place(s)</div><div class="free"><b>${Number(waitData.libres)||0}</b>places libres non proposées</div>`;
   if(!E.length){document.getElementById('waitList').innerHTML='<p class="small">Personne n’est inscrit sur la liste d’attente.</p>';return;}
   const libres=Number(waitData.libres)||0;
-  document.getElementById('waitList').innerHTML=E.map(x=>{const l=WAIT_LABEL[x.status]||[x.status,'wa'],on=WAIT_ACTIFS.includes(x.status),b=(lab,fn,cls)=>`<button class="${cls||''}" data-id="${x.id}" onclick="${fn}(this.dataset.id)">${lab}</button>`;
-    const acts=on?[b(x.status==='EN_ATTENTE'?'✉ Envoyer le lien de réservation':'✉ Renvoyer le lien','sendWaitLink'),x.status!=='APPELE'?b('☎ Appelé(e)','waitCalled','secondary'):'',b('✓ A réservé','waitBooked','secondary'),b('✕ Plus intéressé(e)','waitNo','secondary')]:[b('Remettre en attente','waitBack','secondary')];
-    return `<div class="witem ${on?'':'done'}"><div class="wrank">${on?x.rank:'–'}</div><div><div class="row"><div><strong>${esc(x.name)}</strong> · ${Number(x.places)} place(s)${x.pmr?' dont '+Number(x.pmr)+' PMR':''} ${on&&Number(x.places)<=libres?'<span class="badge ok">✔ places suffisantes</span>':''}</div><span class="badge ${l[1]}">${esc(l[0])}</span></div>
-      <div class="meta">${esc(x.email)}${x.phone?' · '+esc(x.phone):''} · inscrit(e) le ${esc(x.date)}${x.sent?' · lien envoyé le '+esc(x.sent):''}${x.ref?' · réservation '+esc(x.ref):''}</div>
+  document.getElementById('waitList').innerHTML=E.map(x=>{const l=WAIT_LABEL[x.status]||[x.status,'wa'],actif=WAIT_ACTIFS.includes(x.status),p=x.status==='PROPOSITION',b=(lab,fn,cls)=>`<button class="${cls||''}" data-id="${x.id}" onclick="${fn}(this.dataset.id)">${lab}</button>`;
+    const acts=p?[b('✉ Renvoyer la proposition','sendWaitLink','secondary'),b('✕ Plus intéressé(e)','waitNo','secondary')]
+      :actif?[b(x.status==='EN_ATTENTE'?'✉ Envoyer le lien (manuel)':'✉ Renvoyer le lien','sendWaitLink','secondary'),x.status!=='APPELE'?b('☎ Appelé(e)','waitCalled','secondary'):'',b('✓ A réservé','waitBooked','secondary'),b('✕ Plus intéressé(e)','waitNo','secondary')]
+      :[b('Remettre en attente','waitBack','secondary')];
+    const offre=p?`<div class="meta"><strong>${Number(x.offer)} place(s) proposée(s)${x.offerPmr?' dont '+Number(x.offerPmr)+' PMR':''}${Number(x.offer)<Number(x.places)?' (sur '+Number(x.places)+' demandées)':''} · à payer avant le ${esc(x.deadline)}</strong>${x.paiement?' · paiement en cours ('+esc(x.ref)+')':''}</div>`:'';
+    return `<div class="witem ${actif?'':'done'}"><div class="wrank">${actif?x.rank:'–'}</div><div><div class="row"><div><strong>${esc(x.name)}</strong> · ${Number(x.places)} place(s)${x.pmr?' dont '+Number(x.pmr)+' PMR':''} ${x.status==='EN_ATTENTE'?(Number(x.pmr)>(Number(waitData.pmrLibres)||0)?'<span class="badge wn">attend un emplacement PMR</span>':Number(x.places)<=libres?'<span class="badge ok">✔ places suffisantes</span>':''):''}</div><span class="badge ${l[1]}">${esc(l[0])}</span></div>
+      ${offre}<div class="meta">${esc(x.email)}${x.phone?' · '+esc(x.phone):''} · inscrit(e) le ${esc(x.date)}${x.sent?' · contacté(e) le '+esc(x.sent):''}${x.ref?' · réservation '+esc(x.ref):''}</div>
       <div class="wacts">${acts.join('')}</div></div></div>`;}).join('');}
+function redistGo(deja){if(!deja&&!confirm('Lancer la redistribution automatique ?\n\nLes places libres sont proposées par e-mail aux inscrits, dans l’ordre d’inscription ('+(Number(waitData.delai)||48)+' h pour payer par Stripe). Sans paiement dans le délai, ou en cas de refus, elles passent à la personne suivante.\n\nLes envois continuent automatiquement toutes les 5 minutes, jusqu’à la mise en pause.'))return;
+  waitMsg('Redistribution en cours…');google.script.run.withSuccessHandler(m=>{waitMsg(m);reload();}).withFailureHandler(e=>waitMsg(e&&e.message?e.message:'Erreur serveur',true)).lancerRedistribution();}
+function redistPause(){if(!confirm('Mettre la redistribution en pause ?\n\nAucune nouvelle proposition ne sera envoyée. Les propositions déjà envoyées restent valables jusqu’à leur échéance.'))return;waitRun('pauserRedistribution',[]);}
 function waitRun(fn,args,okMsg){waitMsg('Traitement…');google.script.run.withSuccessHandler(m=>{waitMsg(m||okMsg);loadWait();}).withFailureHandler(e=>waitMsg(e&&e.message?e.message:'Erreur serveur',true))[fn](...args);}
 function waitEntry(id){return (waitData.entries||[]).find(x=>String(x.id)===String(id))||{name:''};}
-function sendWaitLink(id){const x=waitEntry(id);if(!confirm('Envoyer à '+x.name+' ('+x.email+') le lien personnel pour réserver jusqu’à '+x.places+' place(s) ?'))return;waitRun('envoyerLienAttente',[id]);}
+function sendWaitLink(id){const x=waitEntry(id);if(!confirm(x.status==='PROPOSITION'?'Renvoyer à '+x.name+' ('+x.email+') l’e-mail de proposition ('+x.offer+' place(s), échéance inchangée : '+x.deadline+') ?':'Envoyer à '+x.name+' ('+x.email+') le lien personnel pour réserver jusqu’à '+x.places+' place(s) ?\n\nLien manuel, sans délai (hors redistribution automatique).'))return;waitRun('envoyerLienAttente',[id]);}
 function waitCalled(id){waitRun('marquerAttente',[id,'APPELE']);}
 function waitBooked(id){waitRun('marquerAttente',[id,'A_RESERVE']);}
 function waitNo(id){if(!confirm('Retirer '+waitEntry(id).name+' de la liste d’attente (plus intéressé·e) ?'))return;waitRun('marquerAttente',[id,'PLUS_INTERESSE']);}
 function waitBack(id){waitRun('marquerAttente',[id,'EN_ATTENTE']);}
 function exportWait(){const E=waitData.entries||[];if(!E.length){alert('Liste d’attente vide.');return;}
-  const rows=E.map(x=>({Rang:x.rank||'',Nom:x.name,Email:x.email,Telephone:x.phone,Places:x.places,PMR:x.pmr,Statut:x.status,Inscrit_le:x.date,Lien_envoye_le:x.sent,Reservation:x.ref}));
+  const rows=E.map(x=>({Rang:x.rank||'',Nom:x.name,Email:x.email,Telephone:x.phone,Places:x.places,PMR:x.pmr,Statut:x.status,Inscrit_le:x.date,Lien_envoye_le:x.sent,Places_proposees:x.offer||'',PMR_proposes:x.offerPmr||'',Echeance:x.deadline,Reservation:x.ref}));
   const h=Object.keys(rows[0]),csv='\ufeff'+[h.join(';')].concat(rows.map(r=>h.map(k=>csvCell(r[k])).join(';'))).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='liste_attente_billetterie_sfx1.csv';document.body.appendChild(a);a.click();a.remove();}
 function reload(){loadWait();document.getElementById('entries').textContent='Chargement…';document.getElementById('seatMap').textContent='Chargement…';
   google.script.run.withSuccessHandler(data=>{
     if(!data||!Array.isArray(data.entries)){const m='Réponse vide du serveur (getAdminDashboard). Consultez Exécutions dans Apps Script.';document.getElementById('entries').textContent=m;document.getElementById('seatMap').textContent='';setMsg(m,true);return;}
-    try{dashboard=data;renderSale(data.sale);renderPayModes(data.payModes);renderEntries();renderMap(data.seatMap);[...sel].forEach(x=>{if(!isFreeNow(x))sel.delete(x);});renderSel();renderMap(data.seatMap);}catch(e){setMsg('Erreur d’affichage : '+e.message,true);}
+    try{dashboard=data;renderSale(data.sale);renderPayModes(data.payModes);renderEntries();renderMap(data.seatMap);[...sel].forEach(x=>{if(!isFreeNow(x))sel.delete(x);});[...relSel].forEach(x=>{if(!ownerOf(x))relSel.delete(x);});renderSel();renderMap(data.seatMap);}catch(e){setMsg('Erreur d’affichage : '+e.message,true);}
   }).withFailureHandler(e=>{const m=e&&e.message?e.message:'Erreur serveur';document.getElementById('entries').textContent=m;document.getElementById('seatMap').textContent='';setMsg(m,true);}).getAdminDashboard();}
 function run(fnName,ref){setMsg('Traitement de '+ref+'…');google.script.run.withSuccessHandler(m=>{setMsg(m);reload();}).withFailureHandler(e=>setMsg(e&&e.message?e.message:'Erreur serveur',true))[fnName](ref);}
 function confirmPayment(ref){if(!confirm('Confirmer la réception EFFECTIVE du paiement pour '+ref+' ?\n\nLes places sont contrôlées : la validation est refusée si elles ont été réattribuées.')) return; run('validerPaiementManuel',ref);}

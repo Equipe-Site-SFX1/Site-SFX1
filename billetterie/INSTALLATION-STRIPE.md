@@ -26,6 +26,16 @@ vers le script (voir CLAUDE.md). Après toute modification de `Index.html`, la r
   sont libérées. Un paiement arrivé malgré tout après libération est signalé « PAIEMENT TARDIF » (jamais perdu).
 - Les anciennes réservations SumUp éventuelles restent suivies (clés SumUp conservées si présentes).
 
+## Mise à jour du 15/12/2026 : libération de places et redistribution de la liste d'attente
+
+- Panneau > Plan de salle : cliquer des sièges occupés (contour rouge) > « Libérer pour la liste d'attente ».
+- Panneau > Liste d'attente : « Lancer la redistribution ». Les places libres sont proposées par e-mail dans
+  l'ordre d'inscription (places demandées, ou les dernières places restantes), 48 h pour payer par Stripe ;
+  sans paiement ou en cas de refus, elles passent à la personne suivante. Bouton « Mettre en pause ».
+- Installation : recopier les 4 fichiers, **Déployer > Gérer les déploiements > Nouvelle version**, puis
+  exécuter `installerMiseAJour2027` (ajoute 3 colonnes à LISTE_ATTENTE) et `verifierInstallation`.
+- Tests : `node billetterie/tests/test-redistribution.js`.
+
 ## Installation (une fois, sur ordinateur, ~15 minutes)
 
 1. **Copie de sécurité** : Fichier > Créer une copie de la Google Sheet.

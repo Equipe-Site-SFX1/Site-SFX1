@@ -292,7 +292,7 @@
   </main>
 
 <script>
-const state={cfg:null,wait:false,code:(function(){try{const c=String(new URLSearchParams(location.search).get('attente')||'').trim().toUpperCase();return /^[A-Z0-9]{12}$/.test(c)?c:'';}catch(e){return '';}})()};
+const state={cfg:null,wait:false,code:(function(){try{const c=String(new URLSearchParams(location.search).get('attente')||'').trim().toUpperCase();return /^[A-Z0-9]{12}$/.test(c)?c:'';}catch(e){return '';}})(),refus:(function(){try{return new URLSearchParams(location.search).get('refus')==='1';}catch(e){return false;}})()};
 const STATUS_FR={PAYE:'Payée — places confirmées',ATTENTE_SUMUP:'En attente du paiement en ligne',ATTENTE_STRIPE:'En attente du paiement en ligne',A_PAYER_SUR_PLACE:'Places réservées — paiement sur place',ATTENTE_VIREMENT:'En attente de réception du virement',A_VERIFIER:'Paiement en cours de vérification par l’école',EXPIRE:'Expirée (non payée dans le délai)',ANNULE:'Annulée'};
 function eur(n){const v=Number(n||0);return (Number.isInteger(v)?String(v):v.toFixed(2).replace('.',','))+' €';}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));}
@@ -359,7 +359,11 @@ function renderConfig(cfg){
   byId('waitBox').hidden=!state.wait;byId('waitConsentRow').hidden=!state.wait;
   document.querySelectorAll('.pay-part').forEach(el=>{el.hidden=state.wait;});
   const ib=byId('inviteBox');
-  if(inv){ib.hidden=false;ib.innerHTML='<strong>Bonjour '+esc(inv.first)+', des places se sont libérées pour vous !</strong>Vous pouvez réserver jusqu’à '+Number(inv.places)+' place(s) avec ce lien personnel.';
+  if(inv){ib.hidden=false;ib.innerHTML=inv.offre
+      // Proposition de la redistribution automatique : nombre de places, échéance et lien de refus.
+      ?'<strong>Bonjour '+esc(inv.first)+', '+Number(inv.places)+' place(s) vous sont proposées !</strong>'+(Number(inv.places)<Number(inv.demande)?'Vous en aviez demandé '+Number(inv.demande)+' : ce sont les dernières places disponibles. ':'')+'Réservez et payez en ligne avant le <b>'+esc(inv.echeance)+'</b> ; passé ce délai, elles seront proposées à la personne suivante de la liste d’attente.<br><a href="#" onclick="proposerRefus();return false;" style="color:#14532d;font-weight:700">Je ne souhaite plus ces places</a>'
+      :'<strong>Bonjour '+esc(inv.first)+', des places se sont libérées pour vous !</strong>Vous pouvez réserver jusqu’à '+Number(inv.places)+' place(s) avec ce lien personnel.';
+    if(inv.offre&&state.refus)proposerRefus();
     Array.from(byId('count').options).forEach(o=>{o.disabled=Number(o.value)>Number(inv.places);});if(Number(byId('count').value)>Number(inv.places))byId('count').value=String(inv.places);}
   else ib.hidden=true;
   if(state.wait){btn.disabled=false;btn.title='';setError('');updateButtonLabel();
@@ -555,6 +559,17 @@ function retourPaiement(){
     }).verifierPaiement({ref});
   })();
 }
+// Lien « Je ne souhaite plus ces places » de l'e-mail de proposition : confirmation avant d'enregistrer le refus.
+function proposerRefus(){state.refus=false;const box=byId('returnBox');box.className='return-box show wait';
+  box.innerHTML='<strong>Renoncer aux places proposées ?</strong>Elles seront aussitôt proposées à la personne suivante de la liste d’attente. Ce choix est définitif.<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="refusBtn" onclick="confirmerRefus()">Oui, je renonce à ces places</button><button type="button" class="btn-soft" onclick="fermerRefus()">Non, je garde la proposition</button></div>';
+  box.scrollIntoView({block:'start'});}
+function fermerRefus(){const box=byId('returnBox');box.className='return-box';box.innerHTML='';}
+function confirmerRefus(){const b=byId('refusBtn');if(b){b.disabled=true;b.textContent='Enregistrement…';}
+  if(typeof google==='undefined'||!google.script||!google.script.run)return;
+  google.script.run.withSuccessHandler(()=>{const box=byId('returnBox');box.className='return-box show ok';box.innerHTML='<strong>C’est noté, merci !</strong>Les places sont proposées à la personne suivante de la liste d’attente.';
+      state.code='';try{history.replaceState(null,'',location.pathname);}catch(e){}byId('inviteBox').hidden=true;loadConfig();})
+    .withFailureHandler(e=>{const box=byId('returnBox');box.className='return-box show bad';box.innerHTML='<strong>Refus non enregistré</strong>'+esc(e&&e.message?e.message:'Erreur serveur');})
+    .refuserAttente({code:state.code});}
 function remplirConfirmation(){
   byId('confirmShow').textContent=byId('showTitle').textContent;
   byId('confirmDate').textContent=byId('showDate').textContent;
