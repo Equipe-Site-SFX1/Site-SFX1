@@ -12,6 +12,10 @@ AddDefaultCharset UTF-8
   # 1) www.sfx1.org -> sfx1.org
   RewriteCond %{HTTP_HOST} ^www\.sfx1\.org$ [NC]
   RewriteRule ^ https://sfx1.org%{REQUEST_URI} [L,R=301]
+  # 1 bis) Ancien domaine sfx1-verviers.be (et www) -> accueil de sfx1.org (redirection permanente)
+  # (actif quand ces domaines sont ajoutés au multisite OVH, dossier ./www)
+  RewriteCond %{HTTP_HOST} ^(www\.)?sfx1-verviers\.be$ [NC]
+  RewriteRule ^ https://sfx1.org/ [L,R=301]
   # 2) Forcer HTTPS
   # (seulement pour les domaines sfx1.org : l'adresse technique OVH reste accessible en http)
   RewriteCond %{HTTP_HOST} sfx1\.org$ [NC]
